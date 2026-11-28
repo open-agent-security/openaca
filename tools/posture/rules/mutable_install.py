@@ -15,6 +15,7 @@ from tools.component_ref import (
     ComponentRef,
     bom_ref_for,
     canonical_component_identity,
+    component_path_entries,
     declared_by_for,
 )
 from tools.posture.finding import PostureFinding, Standards
@@ -104,17 +105,9 @@ def _component_for(ref: ComponentRef, install_source: str) -> dict[str, Any]:
 
 
 def _component_path_for(ref: ComponentRef, install_source: str) -> list[dict[str, str]]:
-    component_path = (ref.extra or {}).get("component_path")
-    if isinstance(component_path, list):
-        out = []
-        for item in component_path:
-            if isinstance(item, dict):
-                typ = item.get("type")
-                name = item.get("name")
-                if isinstance(typ, str) and isinstance(name, str):
-                    out.append({"type": typ, "name": name})
-        if out:
-            return out
+    recorded = component_path_entries(ref)
+    if recorded is not None:
+        return recorded
     return [{"type": _component_type_for(ref), "name": _format_component(ref, install_source)}]
 
 

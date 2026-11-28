@@ -25,6 +25,7 @@ __all__ = [
     "canonical_component_identity",
     "canonical_ecosystem",
     "component_name_for",
+    "component_path_entries",
     "component_path_leaf_name",
     "encode_purl_name",
     "is_package_source_ref",
@@ -87,6 +88,27 @@ def declared_by_for(ref: ComponentRef) -> dict[str, Any] | None:
     if ref.source_manifest:
         return {"kind": "manifest", "path": ref.source_manifest}
     return None
+
+
+def component_path_entries(ref: ComponentRef) -> list[dict[str, str]] | None:
+    """The ``component_path`` entries whose type and name are both strings.
+
+    An empty string is a name. A missing path, a non-dict entry, or a
+    non-string type or name is skipped. ``None`` means no entry survived,
+    so callers can apply their own fallback.
+    """
+    component_path = (ref.extra or {}).get("component_path")
+    if not isinstance(component_path, list):
+        return None
+    out: list[dict[str, str]] = []
+    for item in component_path:
+        if not isinstance(item, dict):
+            continue
+        typ = item.get("type")
+        name = item.get("name")
+        if isinstance(typ, str) and isinstance(name, str):
+            out.append({"type": typ, "name": name})
+    return out or None
 
 
 def component_path_leaf_name(ref: ComponentRef) -> str | None:

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Callable, NamedTuple, Union
 from pathspec import GitIgnoreSpec
 
 from tools.component_ref import ComponentRef
+from tools.cursor_files import COMMAND_EXTENSIONS, MAX_TRAVERSAL_DEPTH, SUBAGENT_EXTENSIONS
 from tools.parsers import (
     agent_plugins,
     bun_lock,
@@ -105,38 +106,33 @@ CLAUDE_CODE_MANIFEST_REGISTRY: list[ManifestPattern] = [
     ManifestPattern("**/.claude/agents/**/*.md", _parse_repo_agent),
 ]
 
-# Extension/root sets mirror `tools/cursor_commands.py`/`tools/cursor_subagents.py`
-# exactly (`.codex`/`.agents` are deliberately excluded — neither resolver reads
-# commands or agents from them), so this registry's (n_found, n_failed) counts
-# never disagree with what composition actually discovers and parses.
-_CURSOR_COMMAND_EXTENSIONS = (".md", ".txt")
-_CURSOR_AGENT_EXTENSIONS = (".md", ".mdc", ".markdown")
+# Scope roots for command and subagent globs. `.cursor` comes first so the
+# registry table stays in a stable order. `.codex` and `.agents` are not
+# roots here. Neither resolver reads commands or agents from them.
+# Extensions and depth come from `tools/cursor_files.py`.
 _CURSOR_COMMAND_AGENT_DIRS = (".cursor", ".claude")
-
-# Mirrors `_MAX_TRAVERSAL_DEPTH` in `tools/cursor_commands.py` and
-# `tools/cursor_subagents.py`: both resolvers drop a command/subagent whose
-# path relative to its `commands`/`agents` root exceeds 10 segments. The glob
-# patterns below can't express that limit, so a file past it would otherwise
-# inflate `n_found`/`n_failed` for configuration composition never loads.
-_CURSOR_COMMAND_AGENT_MAX_DEPTH = 10
 
 
 def _within_cursor_traversal_depth(scope_dirname: str, root_dirname: str) -> GuardFn:
+    """Drop a command or subagent past `MAX_TRAVERSAL_DEPTH`.
+
+    The glob cannot express that limit. A deeper file would increase
+    `n_found` for a path the resolver never loads.
+    """
+
     def guard(path: Path, root: Path | None = None, spec: GitIgnoreSpec | None = None) -> bool:
         _ = (root, spec)
         parts = path.parts
         for i in range(len(parts) - 1, 0, -1):
             if parts[i] == root_dirname and parts[i - 1] == scope_dirname:
-                return len(parts) - i - 1 <= _CURSOR_COMMAND_AGENT_MAX_DEPTH
+                return len(parts) - i - 1 <= MAX_TRAVERSAL_DEPTH
         return True
 
     return guard
 
 
 def _parse_repo_cursor_command(path: Path) -> list[ComponentRef]:
-    return claude_command_agent.parse_file(
-        path, kind="command", extensions=_CURSOR_COMMAND_EXTENSIONS
-    )
+    return claude_command_agent.parse_file(path, kind="command", extensions=COMMAND_EXTENSIONS)
 
 
 def _parse_repo_cursor_agent(path: Path) -> list[ComponentRef]:
@@ -148,7 +144,7 @@ def _parse_repo_cursor_agent(path: Path) -> list[ComponentRef]:
     # frontmatter/`mcpServers`/`hooks` silently parses as an empty/partial
     # agent and coverage reports a clean parse for a file that dropped data.
     return claude_command_agent.parse_file(
-        path, kind="agent", extensions=_CURSOR_AGENT_EXTENSIONS, strict=True
+        path, kind="agent", extensions=SUBAGENT_EXTENSIONS, strict=True
     )
 
 
@@ -263,7 +259,7 @@ CURSOR_MANIFEST_REGISTRY: list[ManifestPattern] = [
             _within_cursor_traversal_depth(dirname, "commands"),
         )
         for dirname in _CURSOR_COMMAND_AGENT_DIRS
-        for ext in _CURSOR_COMMAND_EXTENSIONS
+        for ext in COMMAND_EXTENSIONS
     ),
     *(
         ManifestPattern(
@@ -272,7 +268,7 @@ CURSOR_MANIFEST_REGISTRY: list[ManifestPattern] = [
             _within_cursor_traversal_depth(dirname, "agents"),
         )
         for dirname in _CURSOR_COMMAND_AGENT_DIRS
-        for ext in _CURSOR_AGENT_EXTENSIONS
+        for ext in SUBAGENT_EXTENSIONS
     ),
     ManifestPattern("**/.cursor-plugin/plugin.json", claude_plugin.parse),
     # Cursor's ordered candidate list includes Claude Code's manifest, so a

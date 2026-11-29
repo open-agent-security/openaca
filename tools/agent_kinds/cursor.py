@@ -11,8 +11,7 @@ from tools.agent_kinds import (
     DiscoveryContext,
     matches_evidence,
 )
-from tools.cursor_commands import _COMMAND_EXTENSIONS
-from tools.cursor_subagents import _AGENT_EXTENSIONS
+from tools.cursor_files import COMMAND_EXTENSIONS, SUBAGENT_EXTENSIONS
 from tools.graph import Graph
 from tools.parsers import CURSOR_MANIFEST_REGISTRY, HOST_AGNOSTIC_REGISTRY, claude_skill
 from tools.parsers.agent_plugins import is_agent_plugins_manifest
@@ -50,8 +49,8 @@ COVERAGE_BASELINE = {"installed": "partial", "declared": "partial"}
 # `_DECLARED_EVIDENCE_PATTERNS` excludes it in `claude_code.py`: no kind owns
 # it exclusively.
 #
-# The evidence globs use the resolver extension tuples. A file those
-# resolvers never load is not evidence of a declared Cursor agent. For
+# The evidence globs use the shared command and subagent extensions. A file
+# those resolvers never load is not evidence of a declared Cursor agent. For
 # example, `.cursor/commands/README.rst` is not evidence.
 _DECLARED_EVIDENCE_PATTERNS: tuple[str, ...] = (
     ".cursor/mcp.json",
@@ -62,10 +61,10 @@ _DECLARED_EVIDENCE_PATTERNS: tuple[str, ...] = (
     "*/.cursor/skills/*/SKILL.md",
     ".agents/skills/*/SKILL.md",
     "*/.agents/skills/*/SKILL.md",
-    *(f".cursor/commands/*{ext}" for ext in _COMMAND_EXTENSIONS),
-    *(f"*/.cursor/commands/*{ext}" for ext in _COMMAND_EXTENSIONS),
-    *(f".cursor/agents/*{ext}" for ext in _AGENT_EXTENSIONS),
-    *(f"*/.cursor/agents/*{ext}" for ext in _AGENT_EXTENSIONS),
+    *(f".cursor/commands/*{ext}" for ext in COMMAND_EXTENSIONS),
+    *(f"*/.cursor/commands/*{ext}" for ext in COMMAND_EXTENSIONS),
+    *(f".cursor/agents/*{ext}" for ext in SUBAGENT_EXTENSIONS),
+    *(f"*/.cursor/agents/*{ext}" for ext in SUBAGENT_EXTENSIONS),
     ".cursor-plugin/plugin.json",
     "*/.cursor-plugin/plugin.json",
 )

@@ -28,20 +28,11 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from tools.component_ref import ComponentRef
+from tools.cursor_files import MAX_TRAVERSAL_DEPTH, SUBAGENT_EXTENSIONS
 from tools.parsers import claude_command_agent
 from tools.parsers.claude_plugin_root import resolve_within
 
 AGENTS_DIRNAME = "agents"
-
-# docs/specs/cursor-agent-kind.md "Where each surface loads from": subagents
-# accept `.md`, `.mdc`, `.markdown` — NOT `.txt` (that's commands, the
-# opposite set; see `tools/cursor_commands.py`).
-_AGENT_EXTENSIONS = (".md", ".mdc", ".markdown")
-
-# docs/specs/cursor-agent-kind.md "Where each surface loads from": subagents
-# traverse "recursive, depth 10" — a file directly under `agents_dir` is
-# depth 1, so up to 9 intervening directories are in scope and a 10th is not.
-_MAX_TRAVERSAL_DEPTH = 10
 
 # Precedence within a single scope, lowest index wins (first-wins).
 SCOPE_DIR_ORDER: tuple[str, ...] = (".cursor", ".claude")
@@ -146,10 +137,10 @@ def _iter_agent_files(agents_dir: Path) -> list[tuple[str, Path]]:
         return []
     out: list[tuple[str, Path]] = []
     for child in sorted(agents_dir.rglob("*")):
-        if not child.is_file() or child.suffix not in _AGENT_EXTENSIONS:
+        if not child.is_file() or child.suffix not in SUBAGENT_EXTENSIONS:
             continue
         relative_path = child.relative_to(agents_dir)
-        if len(relative_path.parts) > _MAX_TRAVERSAL_DEPTH:
+        if len(relative_path.parts) > MAX_TRAVERSAL_DEPTH:
             continue
         try:
             child_resolved = child.resolve()
@@ -173,7 +164,7 @@ def _parse_isolated(file_path: Path) -> tuple[tuple[ComponentRef, ...], str | No
         return (
             tuple(
                 claude_command_agent.parse_file(
-                    file_path, kind="agent", extensions=_AGENT_EXTENSIONS, strict=True
+                    file_path, kind="agent", extensions=SUBAGENT_EXTENSIONS, strict=True
                 )
             ),
             None,

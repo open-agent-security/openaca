@@ -438,7 +438,7 @@ def _make_nested_file(root: Path, *, depth: int) -> Path:
 def test_cursor_registry_command_depth_matches_resolver_traversal_limit(tmp_path, depth):
     """`tools/cursor_commands.py`'s `_iter_command_files` drops a command
     whose path relative to `commands_dir` exceeds 10 segments
-    (`tools/cursor_commands.py:144`). The registry's glob pattern has no way
+    (`tools/cursor_commands.py:135`). The registry's glob pattern has no way
     to express that limit on its own, so it must carry a depth guard that
     agrees with the resolver exactly at the boundary — depth 10 still counts,
     depth 11 must not."""
@@ -465,7 +465,7 @@ def test_cursor_registry_command_depth_matches_resolver_traversal_limit(tmp_path
 @pytest.mark.parametrize("depth", [10, 11])
 def test_cursor_registry_agent_depth_matches_resolver_traversal_limit(tmp_path, depth):
     """Same boundary as the command case above, for
-    `tools/cursor_subagents.py`'s `_MAX_TRAVERSAL_DEPTH` (`tools/cursor_subagents.py:143`)."""
+    `tools/cursor_subagents.py`'s `MAX_TRAVERSAL_DEPTH` (`tools/cursor_subagents.py:143`)."""
     from tools.cursor_subagents import resolve_repo
     from tools.parsers import parse_repo_grouped
 

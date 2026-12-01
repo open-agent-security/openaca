@@ -7,6 +7,7 @@ from tools.component_ref import (
     component_name_for,
     component_path_entries,
     component_path_leaf_name,
+    component_type_for,
     encode_purl_name,
     is_package_source_ref,
     safe_pinned_mcp_install_source,
@@ -231,6 +232,20 @@ def test_findings_and_mutable_install_share_recorded_path_and_keep_fallbacks():
     assert _component_path_for(bare, "npx pkg@latest") == [
         {"type": "component", "name": "npm/pkg (npx pkg@latest)"}
     ]
+
+
+def test_component_type_for_keeps_a_recorded_nonempty_string():
+    assert component_type_for(ComponentRef(extra={"component_type": "skill"})) == "skill"
+    assert component_type_for(ComponentRef(extra={"component_type": "  "})) == "  "
+
+
+def test_component_type_for_is_component_without_a_recorded_type():
+    assert component_type_for(ComponentRef()) == "component"
+    assert component_type_for(ComponentRef(extra={})) == "component"
+    assert component_type_for(ComponentRef(extra={"component_type": ""})) == "component"
+    assert component_type_for(ComponentRef(extra={"component_type": None})) == "component"
+    assert component_type_for(ComponentRef(extra={"component_type": 1})) == "component"
+    assert component_type_for(ComponentRef(ecosystem="npm", name="pkg")) == "component"
 
 
 def test_component_path_leaf_name_reads_the_last_string_name():

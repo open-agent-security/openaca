@@ -35,7 +35,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from tools.component_ref import ComponentRef, component_name_for
+from tools.component_ref import ComponentRef, component_name_for, component_type_for
 from tools.graph import WarningLog, record_gap
 from tools.marketplace import key as marketplace_key
 from tools.parsers import (
@@ -718,7 +718,7 @@ def _with_plugin_context(
     out: list[ComponentRef] = []
     plugin_node = {"type": "plugin", "name": plugin_name}
     for ref in refs:
-        child_type = _component_type_for_child(ref)
+        child_type = component_type_for(ref)
         child_name = component_name_for(ref)
         extra = dict(ref.extra)
         extra["component_type"] = child_type
@@ -730,13 +730,6 @@ def _with_plugin_context(
         extra["component_path"] = [plugin_node, {"type": child_type, "name": child_name}]
         out.append(replace(ref, extra=extra))
     return out
-
-
-def _component_type_for_child(ref: ComponentRef) -> str:
-    extra_type = ref.extra.get("component_type")
-    if isinstance(extra_type, str) and extra_type:
-        return extra_type
-    return "component"
 
 
 def _installed_plugin_ref(

@@ -16,6 +16,7 @@ from tools.component_ref import (
     bom_ref_for,
     canonical_component_identity,
     component_path_entries,
+    component_type_for,
     declared_by_for,
 )
 from tools.posture.finding import PostureFinding, Standards
@@ -93,7 +94,7 @@ def _mutable_install_source_for(ref: ComponentRef) -> str | None:
 
 def _component_for(ref: ComponentRef, install_source: str) -> dict[str, Any]:
     component: dict[str, Any] = {
-        "type": _component_type_for(ref),
+        "type": component_type_for(ref),
         "name": _format_component(ref, install_source),
     }
     identity = canonical_component_identity(ref)
@@ -108,14 +109,7 @@ def _component_path_for(ref: ComponentRef, install_source: str) -> list[dict[str
     recorded = component_path_entries(ref)
     if recorded is not None:
         return recorded
-    return [{"type": _component_type_for(ref), "name": _format_component(ref, install_source)}]
-
-
-def _component_type_for(ref: ComponentRef) -> str:
-    extra_type = (ref.extra or {}).get("component_type")
-    if isinstance(extra_type, str) and extra_type:
-        return extra_type
-    return "component"
+    return [{"type": component_type_for(ref), "name": _format_component(ref, install_source)}]
 
 
 def _format_component(ref: ComponentRef, install_source: str) -> str:

@@ -27,6 +27,7 @@ __all__ = [
     "component_name_for",
     "component_path_entries",
     "component_path_leaf_name",
+    "component_type_for",
     "encode_purl_name",
     "is_package_source_ref",
     "safe_pinned_mcp_install_source",
@@ -125,6 +126,14 @@ def component_path_leaf_name(ref: ComponentRef) -> str | None:
             if isinstance(name, str):
                 return name
     return None
+
+
+def component_type_for(ref: ComponentRef) -> str:
+    """``extra["component_type"]`` when that value is a non-empty string.
+
+    Any other value yields ``component``.
+    """
+    return nonempty_str((ref.extra or {}).get("component_type")) or "component"
 
 
 def component_name_for(ref: ComponentRef) -> str:

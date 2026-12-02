@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from tools.component_ref import ComponentRef
-from tools.cursor_files import MAX_TRAVERSAL_DEPTH, SUBAGENT_EXTENSIONS
+from tools.cursor_files import SUBAGENT_EXTENSIONS, iter_files
 from tools.parsers import claude_command_agent
 from tools.parsers.claude_plugin_root import resolve_within
 
@@ -114,7 +114,7 @@ def _resolve_ordered_dirs(
                 continue
         if not agents_dir.is_dir():
             continue
-        for relative_path, file_path in _iter_agent_files(agents_dir):
+        for relative_path, file_path in iter_files(agents_dir, SUBAGENT_EXTENSIONS):
             if relative_path in seen:
                 continue
             if is_ignored is not None and is_ignored(file_path):
@@ -128,28 +128,6 @@ def _resolve_ordered_dirs(
                 parse_error=parse_error,
             )
     return [seen[key] for key in sorted(seen)]
-
-
-def _iter_agent_files(agents_dir: Path) -> list[tuple[str, Path]]:
-    try:
-        agents_dir_resolved = agents_dir.resolve()
-    except (OSError, RuntimeError):
-        return []
-    out: list[tuple[str, Path]] = []
-    for child in sorted(agents_dir.rglob("*")):
-        if not child.is_file() or child.suffix not in SUBAGENT_EXTENSIONS:
-            continue
-        relative_path = child.relative_to(agents_dir)
-        if len(relative_path.parts) > MAX_TRAVERSAL_DEPTH:
-            continue
-        try:
-            child_resolved = child.resolve()
-        except (OSError, RuntimeError):
-            continue
-        if not child_resolved.is_relative_to(agents_dir_resolved):
-            continue
-        out.append((relative_path.as_posix(), child))
-    return out
 
 
 def _parse_isolated(file_path: Path) -> tuple[tuple[ComponentRef, ...], str | None]:

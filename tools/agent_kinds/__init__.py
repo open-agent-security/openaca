@@ -229,6 +229,58 @@ def matches_evidence(rel: str, patterns: tuple[str, ...]) -> bool:
     return False
 
 
+def discover_singleton(
+    ctx: DiscoveryContext,
+    *,
+    kind_id: str,
+    display_name: str,
+    root_label: str,
+    coverage_baseline: Mapping[str, str],
+    resolve_root: Callable[[Path | None], Path],
+    evidence: Callable[..., Path | None],
+    record_root_override: bool = False,
+) -> list[AgentInstance]:
+    """Discover one singleton kind from its config root or declared evidence.
+
+    Every registered kind used the same two steps. An installed runtime with
+    an empty config directory is still an agent (ADR-0044). A missing
+    directory yields nothing. A declared scan yields one instance only when
+    `evidence` finds a file. `record_root_override` is for a kind whose
+    `--config-dir` flag relocates that root. Other kinds leave the flag false,
+    because their resolver ignores the directory.
+    """
+    if ctx.source == "installed":
+        root = resolve_root(ctx.config_dir)
+        if not root.is_dir():
+            return []
+        return [
+            AgentInstance(
+                kind_id=kind_id,
+                display_name=display_name,
+                source="installed",
+                root_label=root_label,
+                coverage_baseline=coverage_baseline["installed"],
+                config_root=root,
+                project_root=ctx.project_root,
+                config_root_overridden=record_root_override and ctx.config_dir is not None,
+            )
+        ]
+    if ctx.scan_root is None:
+        return []
+    if evidence(ctx.scan_root, include_gitignored=ctx.include_gitignored) is None:
+        return []
+    return [
+        AgentInstance(
+            kind_id=kind_id,
+            display_name=display_name,
+            source="declared",
+            root_label=root_label,
+            coverage_baseline=coverage_baseline["declared"],
+            scan_root=ctx.scan_root,
+        )
+    ]
+
+
 def _registry() -> tuple[AgentKind, ...]:
     from tools.agent_kinds import claude_code, codex, cursor, devin_cli, opencode, pi
 

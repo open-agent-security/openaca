@@ -9,6 +9,7 @@ from tools.agent_kinds import (
     AgentKind,
     DiscoveryContext,
     discover_agents,
+    discover_singleton,
     kind_for,
     output_basenames,
     resolve_coverage,
@@ -16,6 +17,113 @@ from tools.agent_kinds import (
 )
 from tools.agent_kinds.claude_code import declared_evidence
 from tools.graph import Graph
+
+
+def test_discover_singleton_shares_one_installed_and_declared_result(tmp_path):
+    """The six kinds call this helper. The override flag is the only fork."""
+    root = tmp_path / "root"
+    root.mkdir()
+    scan_root = tmp_path / "repo"
+    scan_root.mkdir()
+    baseline = {"installed": "complete", "declared": "partial"}
+    seen: dict[str, object] = {}
+
+    def resolve_root(config_dir: Path | None) -> Path:
+        return config_dir if config_dir is not None else root
+
+    def evidence(scan: Path, *, include_gitignored: bool = False) -> Path | None:
+        seen["scan"] = scan
+        seen["include_gitignored"] = include_gitignored
+        return scan / "marker"
+
+    installed = discover_singleton(
+        DiscoveryContext(source="installed", config_dir=root, project_root=scan_root),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=evidence,
+    )
+    assert len(installed) == 1
+    assert installed[0].config_root == root
+    assert installed[0].project_root == scan_root
+    assert installed[0].coverage_baseline == "complete"
+    assert installed[0].config_root_overridden is False
+
+    overridden = discover_singleton(
+        DiscoveryContext(source="installed", config_dir=root),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=evidence,
+        record_root_override=True,
+    )
+    assert overridden[0].config_root_overridden is True
+
+    default_root = discover_singleton(
+        DiscoveryContext(source="installed"),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=evidence,
+        record_root_override=True,
+    )
+    assert default_root[0].config_root == root
+    assert default_root[0].config_root_overridden is False
+
+    missing = discover_singleton(
+        DiscoveryContext(source="installed", config_dir=tmp_path / "missing"),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=evidence,
+    )
+    assert missing == []
+
+    declared = discover_singleton(
+        DiscoveryContext(source="declared", scan_root=scan_root, include_gitignored=True),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=evidence,
+    )
+    assert len(declared) == 1
+    assert declared[0].source == "declared"
+    assert declared[0].scan_root == scan_root
+    assert declared[0].coverage_baseline == "partial"
+    assert seen == {"scan": scan_root, "include_gitignored": True}
+
+    no_evidence = discover_singleton(
+        DiscoveryContext(source="declared", scan_root=scan_root),
+        kind_id="demo",
+        display_name="Demo",
+        root_label="demo",
+        coverage_baseline=baseline,
+        resolve_root=resolve_root,
+        evidence=lambda _scan, **_kwargs: None,
+    )
+    assert no_evidence == []
+    assert (
+        discover_singleton(
+            DiscoveryContext(source="declared"),
+            kind_id="demo",
+            display_name="Demo",
+            root_label="demo",
+            coverage_baseline=baseline,
+            resolve_root=resolve_root,
+            evidence=evidence,
+        )
+        == []
+    )
 
 
 def test_claude_code_installed_discovery_yields_one_agent(tmp_path):

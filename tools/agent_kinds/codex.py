@@ -10,6 +10,7 @@ from tools.agent_kinds import (
     AgentKind,
     Builtins,
     DiscoveryContext,
+    discover_singleton,
     matches_evidence,
 )
 from tools.graph import Graph
@@ -171,51 +172,16 @@ def resolve_shared_skills_root(config_dir: Path | None = None) -> Path:
 
 
 def discover(ctx: DiscoveryContext) -> list[AgentInstance]:
-    if ctx.source == "installed":
-        return _discover_installed(ctx)
-    return _discover_declared(ctx)
-
-
-def _discover_installed(ctx: DiscoveryContext) -> list[AgentInstance]:
-    """The runtime's own config root existing is the evidence (ADR-0044).
-
-    An installed runtime with no configuration is a real agent with zero
-    components, so an empty directory still yields an instance — the asymmetry
-    with `declared` is deliberate.
-    """
-    root = resolve_config_root(ctx.config_dir)
-    if not root.is_dir():
-        return []
-    return [
-        AgentInstance(
-            kind_id=KIND_ID,
-            display_name=DISPLAY_NAME,
-            source="installed",
-            root_label=ROOT_LABEL,
-            coverage_baseline=COVERAGE_BASELINE["installed"],
-            config_root=root,
-            project_root=ctx.project_root,
-            config_root_overridden=ctx.config_dir is not None,
-        )
-    ]
-
-
-def _discover_declared(ctx: DiscoveryContext) -> list[AgentInstance]:
-    if ctx.scan_root is None:
-        return []
-    evidence = declared_evidence(ctx.scan_root, include_gitignored=ctx.include_gitignored)
-    if evidence is None:
-        return []
-    return [
-        AgentInstance(
-            kind_id=KIND_ID,
-            display_name=DISPLAY_NAME,
-            source="declared",
-            root_label=ROOT_LABEL,
-            coverage_baseline=COVERAGE_BASELINE["declared"],
-            scan_root=ctx.scan_root,
-        )
-    ]
+    return discover_singleton(
+        ctx,
+        kind_id=KIND_ID,
+        display_name=DISPLAY_NAME,
+        root_label=ROOT_LABEL,
+        coverage_baseline=COVERAGE_BASELINE,
+        resolve_root=resolve_config_root,
+        evidence=declared_evidence,
+        record_root_override=True,
+    )
 
 
 def _compose(

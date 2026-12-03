@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from tools.agent_kinds import AgentInstance, AgentKind, DiscoveryContext
+from tools.agent_kinds import AgentInstance, AgentKind, DiscoveryContext, discover_singleton
 from tools.graph import Graph
 from tools.parsers import HOST_AGNOSTIC_REGISTRY, PI_MANIFEST_REGISTRY
 from tools.parsers.gitignore import iter_unignored_relative_files
@@ -110,44 +110,15 @@ def resolve_config_root(config_dir: Path | None = None) -> Path:
 
 
 def discover(ctx: DiscoveryContext) -> list[AgentInstance]:
-    if ctx.source == "installed":
-        return _discover_installed(ctx)
-    return _discover_declared(ctx)
-
-
-def _discover_installed(ctx: DiscoveryContext) -> list[AgentInstance]:
-    """The agent directory existing is the evidence (ADR-0044)."""
-    root = resolve_config_root(ctx.config_dir)
-    if not root.is_dir():
-        return []
-    return [
-        AgentInstance(
-            kind_id=KIND_ID,
-            display_name=DISPLAY_NAME,
-            source="installed",
-            root_label=ROOT_LABEL,
-            coverage_baseline=COVERAGE_BASELINE["installed"],
-            config_root=root,
-            project_root=ctx.project_root,
-        )
-    ]
-
-
-def _discover_declared(ctx: DiscoveryContext) -> list[AgentInstance]:
-    if ctx.scan_root is None:
-        return []
-    if declared_evidence(ctx.scan_root, include_gitignored=ctx.include_gitignored) is None:
-        return []
-    return [
-        AgentInstance(
-            kind_id=KIND_ID,
-            display_name=DISPLAY_NAME,
-            source="declared",
-            root_label=ROOT_LABEL,
-            coverage_baseline=COVERAGE_BASELINE["declared"],
-            scan_root=ctx.scan_root,
-        )
-    ]
+    return discover_singleton(
+        ctx,
+        kind_id=KIND_ID,
+        display_name=DISPLAY_NAME,
+        root_label=ROOT_LABEL,
+        coverage_baseline=COVERAGE_BASELINE,
+        resolve_root=resolve_config_root,
+        evidence=declared_evidence,
+    )
 
 
 def _compose(

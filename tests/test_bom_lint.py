@@ -2,12 +2,10 @@ import json
 
 from click.testing import CliRunner
 
-from tools.agent_kinds import AgentKind
 from tools.bom import build_agent_bom
 from tools.bom_cli import main as bom_main
 from tools.cli import main as openaca_main
 from tools.component_ref import ComponentRef
-from tools.graph import Graph
 
 
 def test_bom_lint_accepts_generated_bom(tmp_path):
@@ -611,19 +609,13 @@ def test_lint_rejects_agent_id_on_a_singleton_kind(tmp_path):
 
 
 def test_lint_rejects_missing_agent_id_on_a_multiplicity_kind(tmp_path, monkeypatch):
-    # Inline stand-in for a many-per-place kind — the shared synthetic-kind
-    # fixture in `tests/fixtures/agent_kinds.py` does not exist until Task 7,
-    # and this task's test suite must not depend forward on it.
-    fake_kind = AgentKind(
-        id="synthetic",
-        display_name="Synthetic",
-        cardinality="many_per_place",
-        root_label="synthetic",
-        coverage_baseline={"installed": "partial", "declared": "partial"},
-        discover=lambda ctx: [],
-        compose=lambda agent, **_: Graph(nodes={}),
-    )
-    monkeypatch.setattr("tools.bom_lint.REGISTRY", (fake_kind,))
+    from tests.fixtures.agent_kinds import register_synthetic_kind
+
+    # `bom_lint` binds `REGISTRY` at import. The fixture patches
+    # `tools.agent_kinds.REGISTRY` only, so the cardinality check still
+    # needs this assignment.
+    kind = register_synthetic_kind(monkeypatch, agent_ids=[])
+    monkeypatch.setattr("tools.bom_lint.REGISTRY", (kind,))
     doc = _agent_doc(
         bom_ref="root/synthetic",
         metadata_component_props={"openaca:agent_kind": "synthetic"},

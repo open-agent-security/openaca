@@ -48,7 +48,6 @@ DEPRECATED_PLUGIN_PACKAGES = ("opencode-openai-codex-auth", "opencode-copilot-au
 # that sets it. Never emitted to a BOM.
 LAYERS_KEY = "opencode_layers"
 
-_EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 _NPM_NAME = r"(?:@[a-z0-9~][a-z0-9._~-]*/)?[a-z0-9~][a-z0-9._~-]*"
 _REGISTRY_SPEC = re.compile(rf"^(?P<name>{_NPM_NAME})(?:@(?P<version>[^\s]+))?$", re.IGNORECASE)
 _ALIAS_SPEC = re.compile(rf"^(?P<alias>{_NPM_NAME})@npm:(?P<target>.+)$", re.IGNORECASE)
@@ -348,7 +347,7 @@ def registry_spec(spec: str) -> RegistrySpec | None:
 
 
 def exact_version(version: str | None) -> str | None:
-    return version if version is not None and _EXACT_VERSION.match(version) else None
+    return version if version is not None and mcp_json._EXACT_SEMVER_RE.match(version) else None
 
 
 def installed_package(cache_root: Path, spec: RegistrySpec) -> tuple[str, str] | None:
@@ -364,7 +363,7 @@ def installed_package(cache_root: Path, spec: RegistrySpec) -> tuple[str, str] |
     name, version = data.get("name"), data.get("version")
     if not isinstance(name, str) or not re.fullmatch(_NPM_NAME, name, re.IGNORECASE):
         return None
-    if not isinstance(version, str) or not _EXACT_VERSION.match(version):
+    if not isinstance(version, str) or not mcp_json._EXACT_SEMVER_RE.match(version):
         return None
     return name, version
 

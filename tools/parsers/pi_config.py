@@ -33,7 +33,6 @@ RESOURCE_TYPES = ("extensions", "skills", "prompts")
 _SERVER_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 _OVERRIDE_KEYS = frozenset({"enabled", "exposure", "toolExposure"})
 _NPM_SPEC = re.compile(r"^(@?[^@]+(?:/[^@]+)?)(?:@(.+))?$")
-_EXACT_SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 _GIT_PROTOCOL = re.compile(r"^(?:https?|ssh|git)://", re.IGNORECASE)
 _SCP = re.compile(r"^git@([^:]+):(.+)$")
 _NOT_LOCAL_PREFIXES = ("npm:", "git:", "github:", "http:", "https:", "ssh:", "builtin:")
@@ -46,7 +45,7 @@ def load(path: Path) -> object:
 
 
 def is_exact_version(version: object) -> bool:
-    return isinstance(version, str) and _EXACT_SEMVER.fullmatch(version) is not None
+    return isinstance(version, str) and mcp_json._EXACT_SEMVER_RE.fullmatch(version) is not None
 
 
 def is_commit(ref: object) -> bool:

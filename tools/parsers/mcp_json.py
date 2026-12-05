@@ -44,6 +44,10 @@ LOCAL_MCP_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 # pins (`devin_config`), Pi git refs (`pi_config`), and mutable git refs
 # (`immutability`) use this same pattern.
 _COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+# major.minor.patch with an optional prerelease and build. Pi package
+# versions (`pi_config.is_exact_version`) and OpenCode plugin versions
+# (`opencode_config.exact_version`) use this same pattern.
+_EXACT_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 INTERPOLATION_RE = re.compile(r"\$\{[^}]+\}")
 _DOCKER_VALUE_FLAGS = frozenset(
     {

@@ -21,6 +21,7 @@ from urllib.parse import unquote, urlparse
 
 from tools.component_ref import ComponentRef
 from tools.parsers import jsonc, mcp_json
+from tools.parsers.project_root import layers_until_marker
 
 CONFIG_DIR = ".opencode"
 # `<config>/`'s files, in the order `loadGlobal` merges them.
@@ -85,16 +86,7 @@ def project_layers(project: Path) -> list[Path]:
     `.git`, nearest first. With no `.git` above it, `project` alone: OpenCode
     then searches to the filesystem root, which this scan does not follow
     (docs/specs/opencode-agent-kind.md, Out of the first pass)."""
-    project = project.resolve()
-    chain: list[Path] = []
-    current = project
-    while True:
-        chain.append(current)
-        if (current / PROJECT_ROOT_MARKER).exists():
-            return chain
-        if current.parent == current:
-            return [project]
-        current = current.parent
+    return layers_until_marker(project, (PROJECT_ROOT_MARKER,))
 
 
 def entry_name(relative: str) -> str:

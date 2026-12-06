@@ -24,6 +24,7 @@ from pathlib import Path
 
 from tools.component_ref import ComponentRef
 from tools.parsers import hooks_json, jsonc, mcp_json
+from tools.parsers.project_root import layers_until_marker
 
 READ_CONFIG_FROM = "read_config_from"
 
@@ -234,16 +235,7 @@ def project_layers(project: Path) -> list[Path]:
     The walk starts from the resolved directory, so `--project .` (whose
     `Path(".").parent` is itself) still reaches the repository root.
     """
-    project = project.resolve()
-    chain: list[Path] = []
-    current = project
-    while True:
-        chain.append(current)
-        if any((current / marker).exists() for marker in PROJECT_ROOT_MARKERS):
-            return chain
-        if current.parent == current:
-            return [project]
-        current = current.parent
+    return layers_until_marker(project, PROJECT_ROOT_MARKERS)
 
 
 # --- Plugin manifest fields ----------------------------------------------------

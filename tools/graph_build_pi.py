@@ -37,6 +37,8 @@ from tools.graph_build import (
 from tools.parsers import claude_command_agent, claude_skill, pi_config, skill_lock
 from tools.parsers.gitignore import iter_unignored_files, load_gitignore_spec
 from tools.parsers.pi_config import (
+    EXTENSION_SUFFIXES,
+    INDEX_FILENAMES,
     MCP_FILENAME,
     PROJECT_CONFIG_DIR,
     RESOURCE_TYPES,
@@ -45,9 +47,6 @@ from tools.parsers.pi_config import (
     PackageEntry,
     PackageSource,
 )
-
-_INDEX_FILES = ("index.ts", "index.js")
-_EXTENSION_SUFFIXES = (".ts", ".js")
 
 
 @dataclass(frozen=True)
@@ -198,7 +197,7 @@ class _Composer:
             return own
         entries: list[tuple[Path, Path | None, int | None]] = []
         for child in self.children(directory):
-            if child.is_file() and child.name.endswith(_EXTENSION_SUFFIXES):
+            if child.is_file() and child.name.endswith(EXTENSION_SUFFIXES):
                 entries.append((child, None, None))
             elif child.is_dir():
                 entries.extend(self._directory_extension_entries(child) or [])
@@ -218,7 +217,7 @@ class _Composer:
             ]
             if entries:
                 return entries
-        for name in _INDEX_FILES:
+        for name in INDEX_FILENAMES:
             index_file = directory / name
             if index_file.is_file() and self.visible(index_file):
                 return [(index_file, None, None)]
@@ -289,9 +288,9 @@ class _Composer:
         names it: the entry file, or an `index` entry's directory."""
         if not self._first("extensions", entry):
             return
-        if entry.name in _INDEX_FILES:
+        if entry.name in INDEX_FILENAMES:
             name = entry.parent.name
-        elif entry.name.endswith(_EXTENSION_SUFFIXES):
+        elif entry.name.endswith(EXTENSION_SUFFIXES):
             name = entry.name.rsplit(".", 1)[0]
         else:
             name = entry.name
@@ -309,7 +308,7 @@ class _Composer:
         node = self._emit(parent, _in_package(ref, package), "plugin")
         if manifest is not None:
             self.add_deps(node, manifest.parent)
-        elif entry.name in _INDEX_FILES:
+        elif entry.name in INDEX_FILENAMES:
             self.add_deps(node, entry.parent)
 
     def add_skill(

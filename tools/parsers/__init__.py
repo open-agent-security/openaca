@@ -574,7 +574,7 @@ def _is_loaded_pi_skill(root_dirname: str) -> GuardFn:
 
 
 def _parse_repo_pi_extension(path: Path) -> list[ComponentRef]:
-    name = path.parent.name if path.name in ("index.ts", "index.js") else path.stem
+    name = path.parent.name if path.name in pi_config.INDEX_FILENAMES else path.stem
     return [
         ComponentRef(
             name=name,
@@ -601,7 +601,10 @@ PI_MANIFEST_REGISTRY: list[ManifestPattern] = [
     ManifestPattern("**/.pi/prompts/*.md", _parse_repo_command),
     *(
         ManifestPattern(f"**/.pi/extensions/{pattern}", _parse_repo_pi_extension)
-        for pattern in ("*.ts", "*.js", "*/index.ts", "*/index.js")
+        for pattern in (
+            *(f"*{suffix}" for suffix in pi_config.EXTENSION_SUFFIXES),
+            *(f"*/{name}" for name in pi_config.INDEX_FILENAMES),
+        )
     ),
 ]
 

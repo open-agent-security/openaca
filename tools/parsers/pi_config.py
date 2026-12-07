@@ -30,6 +30,13 @@ MCP_FILENAME = "mcp.json"
 TRUST_FILENAME = "trust.json"
 RESOURCE_TYPES = ("extensions", "skills", "prompts")
 
+# Files Pi loads as an extension.
+# A loose file ends in `.ts` or `.js`.
+# A directory loads `index.ts` or `index.js`.
+# The graph builder, the evidence check, and the manifest registry read this list.
+EXTENSION_SUFFIXES = (".ts", ".js")
+INDEX_FILENAMES = ("index.ts", "index.js")
+
 _SERVER_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 _OVERRIDE_KEYS = frozenset({"enabled", "exposure", "toolExposure"})
 _NPM_SPEC = re.compile(r"^(@?[^@]+(?:/[^@]+)?)(?:@(.+))?$")

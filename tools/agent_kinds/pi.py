@@ -9,6 +9,7 @@ from tools.agent_kinds import AgentInstance, AgentKind, DiscoveryContext, discov
 from tools.graph import Graph
 from tools.parsers import HOST_AGNOSTIC_REGISTRY, PI_MANIFEST_REGISTRY
 from tools.parsers.gitignore import iter_unignored_relative_files
+from tools.parsers.pi_config import EXTENSION_SUFFIXES, INDEX_FILENAMES
 from tools.posture import (
     collect_pi_endpoint_mcp_manifests,
     collect_pi_mcp_manifests,
@@ -33,8 +34,7 @@ ROOT_LABEL = "pi"
 # a repository's own `.pi/extensions/` as much as for an installed agent's.
 COVERAGE_BASELINE = {"installed": "partial", "declared": "partial"}
 
-_EXTENSION_SUFFIXES = (".ts", ".js")
-_EXTENSION_DIRECTORY_FILES = frozenset({"index.ts", "index.js", "package.json"})
+_EXTENSION_DIRECTORY_FILES = frozenset((*INDEX_FILENAMES, "package.json"))
 
 
 def _skipped(name: str) -> bool:
@@ -60,7 +60,7 @@ def _is_pi_owned(below_pi: tuple[str, ...]) -> bool:
         return len(below_pi) == 2 and below_pi[1].endswith(".md") and not _skipped(below_pi[1])
     if head == "extensions" and not _skipped(below_pi[1]):
         if len(below_pi) == 2:
-            return below_pi[1].endswith(_EXTENSION_SUFFIXES)
+            return below_pi[1].endswith(EXTENSION_SUFFIXES)
         return len(below_pi) == 3 and below_pi[2] in _EXTENSION_DIRECTORY_FILES
     return False
 

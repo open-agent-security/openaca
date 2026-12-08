@@ -231,9 +231,8 @@ _CURSOR_PLUGIN_FORMAT = PluginFormat(
 )
 
 # The portable Agent Plugins format, `plugin.json` at the candidate root
-# itself — `manifest_dir=""` is the one shape `_resolve_plugin_format`/
-# `_find_plugin_roots` in `tools/graph_build.py` special-case: no subdirectory
-# level, the manifest sits directly in the plugin root.
+# itself. An empty `manifest_dir` means the file sits in the plugin root.
+# `plugin_root_for_manifest` maps that file back to the root.
 _AGENT_PLUGINS_FORMAT = PluginFormat(
     manifest_dir="",
     manifest_filename="plugin.json",

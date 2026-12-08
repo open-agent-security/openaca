@@ -17,7 +17,9 @@ from typing import Literal, Optional
 import pytest
 
 from tools.graph import Graph
-from tools.graph_build_cursor import build_cursor_graph
+from tools.graph_build import plugin_root_for_manifest
+from tools.graph_build_cursor import build_cursor_graph, plugin_manifest_root
+from tools.repo_surface import CURSOR_SURFACE
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,27 @@ def test_empty_repo_yields_only_target(tmp_path):
 
 
 # --- Plugin realization -----------------------------------------------
+
+
+def test_manifest_root_matches_discovery_for_nested_and_flat_files(tmp_path):
+    nested = tmp_path / "pkg" / ".cursor-plugin" / "plugin.json"
+    claude = tmp_path / "pkg" / ".claude-plugin" / "plugin.json"
+    flat = tmp_path / "pkg" / "plugin.json"
+    other = tmp_path / "pkg" / "mcp.json"
+    for path in (nested, claude, flat, other):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+
+    for path in (nested, claude, flat):
+        found = None
+        for fmt in CURSOR_SURFACE.plugin_formats:
+            candidate = plugin_root_for_manifest(path, fmt)
+            if candidate is not None:
+                found = candidate
+                break
+        assert found == tmp_path / "pkg"
+        assert plugin_manifest_root(path) == found
+    assert plugin_manifest_root(other) is None
 
 
 def test_native_plugin_realizes(tmp_path):

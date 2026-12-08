@@ -46,6 +46,7 @@ from tools.graph_build import (
     make_normalizer,
     occurrence_key,
     plugin_manifest_path,
+    plugin_root_for_manifest,
     resolve_plugin_format,
     safe_parse,
     same_path,
@@ -705,14 +706,13 @@ def realized_plugin_roots(
 
 def plugin_manifest_root(path: Path, surface: RepoSurface = CURSOR_SURFACE) -> Path | None:
     """The plugin root directory `path` (a plugin manifest file) belongs to,
-    per `surface`'s format conventions — mirrors `_find_plugin_roots`'s
-    own per-candidate root derivation, so a manifest's OWN root is computed
-    the same way here as it is during discovery. This matters because a
-    manifest-dir format (`.cursor-plugin`/`.claude-plugin`) puts the manifest
-    ONE directory below its own root, while the flat Agent Plugins format
-    does not — using `path.parent` unconditionally as "the root" would treat
-    a manifest-dir-format plugin's OWN manifest as nested one level below
-    itself.
+    per `surface`'s format conventions. It uses `plugin_root_for_manifest`,
+    the same helper discovery uses, so a manifest's own root matches the
+    root discovery records. A manifest-dir format puts the file one
+    directory below its root. `.cursor-plugin` and `.claude-plugin` are
+    that shape. The flat Agent Plugins format is not. Using `path.parent`
+    for every file would treat a manifest-dir plugin's own manifest as
+    nested one level below itself.
 
     Returns `None` when `path` doesn't match any recognized format's
     manifest filename/directory shape at all. The surface must be the one
@@ -722,13 +722,9 @@ def plugin_manifest_root(path: Path, surface: RepoSurface = CURSOR_SURFACE) -> P
     beneath itself.
     """
     for fmt in surface.plugin_formats:
-        if path.name != fmt.manifest_filename:
-            continue
-        if fmt.manifest_dir:
-            if path.parent.name != fmt.manifest_dir:
-                continue
-            return path.parent.parent
-        return path.parent
+        root = plugin_root_for_manifest(path, fmt)
+        if root is not None:
+            return root
     return None
 
 

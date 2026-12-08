@@ -1263,6 +1263,22 @@ def _resolve_plugin_format(
     return None
 
 
+def _plugin_root_for_manifest(path: Path, fmt: PluginFormat) -> Path | None:
+    """The plugin root of `path` when it is this format's manifest.
+
+    A manifest directory keeps the file one level below the root. An
+    empty manifest directory keeps the file in the root. `None` means
+    this file is not the format's manifest.
+    """
+    if path.name != fmt.manifest_filename:
+        return None
+    if fmt.manifest_dir:
+        if path.parent.name != fmt.manifest_dir:
+            return None
+        return path.parent.parent
+    return path.parent
+
+
 def _plugin_manifest_path(directory: Path, fmt: PluginFormat) -> Path:
     return directory / fmt.manifest_dir / fmt.manifest_filename
 
@@ -1286,17 +1302,9 @@ def _find_plugin_roots(
     candidate_roots: dict[Path, Path] = {}  # resolved -> logical
     for path in iter_unignored_files(directory, spec):
         for fmt in surface.plugin_formats:
-            if path.name != fmt.manifest_filename:
+            root = _plugin_root_for_manifest(path, fmt)
+            if root is None:
                 continue
-            if fmt.manifest_dir:
-                if path.parent.name != fmt.manifest_dir:
-                    continue
-                root = path.parent.parent
-            else:
-                # manifest_dir="": the manifest sits directly in the plugin
-                # root (e.g. Agent Plugins' root `plugin.json`), not nested
-                # one level down.
-                root = path.parent
             resolved = root.resolve()
             if resolved not in candidate_roots:
                 candidate_roots[resolved] = root
@@ -2318,6 +2326,7 @@ safe_parse = _safe_parse
 same_path = _same_path
 resolve_plugin_format = _resolve_plugin_format
 plugin_manifest_path = _plugin_manifest_path
+plugin_root_for_manifest = _plugin_root_for_manifest
 
 
 # --- Codex composition (plan 043, ADR-0055/0057) ---------------------------

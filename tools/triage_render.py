@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from tools.triage import TriageCard, _path_label
+from tools.triage import _BASE_SCOPE_LIMITS, TriageCard, _path_label
 
 TriageFormat = Literal["text", "markdown", "json"]
 
@@ -205,10 +205,7 @@ def _escape_markdown(text: str) -> str:
 
 
 def _report_scope_limits(cards: list[TriageCard]) -> list[str]:
-    limits = {
-        "Static composition report; runtime behavior was not observed.",
-        "Exposure priority uses scan evidence only and is not proof of exploitability.",
-    }
+    limits = set(_BASE_SCOPE_LIMITS)
     for card in cards:
         limits.update(card.scope_limits)
     return sorted(limits)

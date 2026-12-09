@@ -14,6 +14,11 @@ TriageAction = Literal["remove", "pin", "upgrade", "approve", "replace", "accept
 _AGENT_COMPONENT_TYPES = {"plugin", "mcp_server", "skill", "hook", "command", "agent"}
 _SEVERITY_RANK = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1, "none": 0}
 _CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1}
+# The report lists these even when a scan yields no cards.
+_BASE_SCOPE_LIMITS: tuple[str, ...] = (
+    "Static composition report; runtime behavior was not observed.",
+    "Exposure priority uses scan evidence only and is not proof of exploitability.",
+)
 
 
 @dataclass(frozen=True)
@@ -334,10 +339,7 @@ def _why_it_matters(draft: _CardDraft, action: TriageAction) -> str:
 
 
 def _scope_limits(draft: _CardDraft) -> list[str]:
-    limits = [
-        "Static composition report; runtime behavior was not observed.",
-        "Exposure priority uses scan evidence only and is not proof of exploitability.",
-    ]
+    limits = list(_BASE_SCOPE_LIMITS)
     if any(item.get("type") == "mcp_server" for item in draft.composition_path):
         limits.append("MCP server internals were not executed during triage.")
     return limits

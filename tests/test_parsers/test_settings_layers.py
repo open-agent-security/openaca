@@ -2,7 +2,8 @@ import ast
 import json
 from pathlib import Path
 
-from tools.parsers.settings_layers import SettingsLayers, load
+from tools.parsers import settings_layers
+from tools.parsers.settings_layers import SettingsLayers, load, settings_paths_by_scope
 
 
 def _write(path: Path, data: dict) -> None:
@@ -226,6 +227,30 @@ def test_array_dedupe_handles_dict_items():
     )
     merged = layers.merged("repo")
     assert merged["hooks"]["X"] == [{"cmd": "a"}, {"cmd": "b"}, {"cmd": "c"}]
+
+
+def test_settings_paths_by_scope_names_each_scope_file(tmp_path: Path) -> None:
+    install_root = tmp_path / "home"
+    project_root = tmp_path / "repo"
+    paths = settings_paths_by_scope(install_root, project_root)
+    assert paths["managed"] == settings_layers.default_managed_dir() / "managed-settings.json"
+    assert paths["user"] == install_root / "settings.json"
+    assert paths["project"] == project_root / ".claude" / "settings.json"
+    assert paths["local"] == project_root / ".claude" / "settings.local.json"
+
+
+def test_settings_paths_by_scope_omits_project_files_without_a_project(tmp_path: Path) -> None:
+    paths = settings_paths_by_scope(tmp_path / "home", None)
+    assert paths["project"] is None
+    assert paths["local"] is None
+    assert paths["user"] == tmp_path / "home" / "settings.json"
+
+
+def test_settings_paths_by_scope_uses_the_project_config_dir(tmp_path: Path) -> None:
+    project_root = tmp_path / "repo"
+    paths = settings_paths_by_scope(tmp_path / "home", project_root, project_config_dir=".codex")
+    assert paths["project"] == project_root / ".codex" / "settings.json"
+    assert paths["local"] == project_root / ".codex" / "settings.local.json"
 
 
 def test_no_module_binds_default_managed_dir_by_name():

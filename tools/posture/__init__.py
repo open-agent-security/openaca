@@ -617,13 +617,18 @@ def collect_endpoint_settings_manifests(
     # the same convention `graph_build._seed_remote_mcps` uses so a managed MCP
     # server's `source_manifest` and this attribution agree, letting
     # `_attach_bom_ref` match the graph's managed-settings component.
-    scope_checks: list[tuple[dict | None, Path]] = [
-        (layers.managed, settings_layers.default_managed_dir() / "managed-settings.json"),
-    ]
-    if project_root is not None:
-        scope_checks.append((layers.local, project_root / ".claude" / "settings.local.json"))
-        scope_checks.append((layers.project, project_root / ".claude" / "settings.json"))
-    scope_checks.append((layers.user, config_dir / "settings.json"))
+    paths = settings_layers.settings_paths_by_scope(config_dir, project_root)
+    layer_for: dict[settings_layers.Scope, dict | None] = {
+        "managed": layers.managed,
+        "local": layers.local,
+        "project": layers.project,
+        "user": layers.user,
+    }
+    scope_checks: list[tuple[dict | None, Path]] = []
+    for scope in settings_layers.SCOPE_PRECEDENCE:
+        path = paths[scope]
+        if path is not None:
+            scope_checks.append((layer_for[scope], path))
 
     path_to_keys: dict[Path, dict] = {}
     for key, merged_value in effective.items():
@@ -819,14 +824,11 @@ def _settings_scope_paths(config_dir: Path | None, project_root: Path | None) ->
     """
     if config_dir is None:
         return []
-    paths = [
-        settings_layers.default_managed_dir() / "managed-settings.json",
-        config_dir / "settings.json",
+    return [
+        path
+        for path in settings_layers.settings_paths_by_scope(config_dir, project_root).values()
+        if path is not None
     ]
-    if project_root is not None:
-        paths.append(project_root / ".claude" / "settings.local.json")
-        paths.append(project_root / ".claude" / "settings.json")
-    return paths
 
 
 def _uncovered_ref_mcp_manifests(

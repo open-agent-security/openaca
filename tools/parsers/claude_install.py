@@ -56,6 +56,7 @@ from tools.parsers.gitignore import iter_unignored_files, load_gitignore_spec
 from tools.parsers.settings_layers import (
     SCOPE_PRECEDENCE,
     SettingsLayers,
+    settings_paths_by_scope,
 )
 from tools.parsers.settings_layers import (
     load as load_settings,
@@ -408,15 +409,7 @@ def _walk_direct_components(
     excluded_scopes: set[str] = {"local"} if mode == "repo" else set()
 
     # Direct MCPs and hooks from settings, per scope.
-    scope_to_settings_path = {
-        "user": install_root / "settings.json",
-        "project": (project_root / ".claude" / "settings.json")
-        if project_root is not None
-        else None,
-        "local": (project_root / ".claude" / "settings.local.json")
-        if project_root is not None
-        else None,
-    }
+    scope_to_settings_path = settings_paths_by_scope(install_root, project_root)
     for scope in SCOPE_PRECEDENCE:
         if scope == "managed" or scope in excluded_scopes:
             continue

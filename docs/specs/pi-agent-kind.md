@@ -179,6 +179,10 @@ server name:
   needs a string `command`.
 - A project URL server with `auth` is not loaded. `auth` sends a provider's
   credential, and only the user file can choose where it goes.
+- A project entry that is not loaded leaves the user entry of its name loaded.
+- Pi 1.9.0 also checks `protocol`, `exposure`, `toolExposure`, `auth`, `oauth`,
+  `description`, `cwd` and `timeout`. An entry that fails one is not loaded
+  ([Policy compiler, Entry validation](policy-compiler.md#entry-validation)).
 
 An entry Pi does not load is not a component. The composer records a note for
 it. A server with `enabled: false` stays in the inventory with
@@ -394,9 +398,6 @@ with `enabled: false` is reported by neither, as for Codex.
 - **A program built on the Pi SDK**, which sets its own agent directory and
   extensions in code.
 - **Windows** (ADR-0069).
-- **Policy evidence.** `collect_policy_evidence` does not accept `pi` yet.
-  [Policy compiler, Pi policy evidence](policy-compiler.md#pi-policy-evidence)
-  specifies it.
 
 ## Decisions
 

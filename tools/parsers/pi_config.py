@@ -2,8 +2,8 @@
 
 Each reader follows Pi 1.5.2's own loader, read from its shipped package: the
 merge and validation of the two `mcp.json` scopes (`dist/extensions/mcp/config.js`,
-`pi-mcp/dist/config.js`), the package-source grammar
-(`dist/core/package-manager.js`, `dist/utils/git.js`), the `pi` key of a
+`pi-mcp/dist/config.js`, re-read at 1.9.0 with `dist/core/mcp-servers.js`), the
+package-source grammar (`dist/core/package-manager.js`, `dist/utils/git.js`), the `pi` key of a
 `package.json` (`dist/core/pi-manifest.js`) and the trust store
 (`dist/core/trust-manager.js`). Pi reads every one as strict JSON after a
 byte-order mark is removed.
@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 import yaml
 
@@ -39,6 +39,11 @@ INDEX_FILENAMES = ("index.ts", "index.js")
 
 _SERVER_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 _OVERRIDE_KEYS = frozenset({"enabled", "exposure", "toolExposure"})
+_EXPOSURES = frozenset({"codemode", "deferred", "direct", "hidden"})
+_EXPOSURE_ALIASES = {"codemode-deferred": "codemode"}
+_PROTOCOLS = frozenset({"auto", "2026-07-28"})
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+_REGISTRATIONS = frozenset({"auto", "dcr", "cimd"})
 _NPM_SPEC = re.compile(r"^(@?[^@]+(?:/[^@]+)?)(?:@(.+))?$")
 _GIT_PROTOCOL = re.compile(r"^(?:https?|ssh|git)://", re.IGNORECASE)
 _SCP = re.compile(r"^git@([^:]+):(.+)$")
@@ -140,33 +145,156 @@ def _namespace(name: str) -> str:
 
 
 def _invalid(name: str, raw: object) -> str | None:
-    """Pi's validation of one entry, down to the fields that decide whether a
-    server loads at all."""
+    """Pi 1.9.0's validation of one entry: every check that decides whether a
+    server loads at all (pi-mcp `validateMcpServerConfig`, then Pi's own
+    `checkExposures` and `checkAuth`)."""
     if not _SERVER_NAME.fullmatch(name):
         return "a name may hold only letters, digits, '_' and '-'"
     if not isinstance(raw, dict):
         return "the entry must be an object"
-    if "enabled" in raw and not isinstance(raw["enabled"], bool):
-        return "enabled must be a boolean"
+    problem = _invalid_base(raw)
+    if problem is not None:
+        return problem
     kind = raw.get("type")
     if kind == "sse":
         return "the SSE transport is not supported"
     url, command = raw.get("url"), raw.get("command")
     if isinstance(url, str) and kind in (None, "http", "streamable-http"):
-        parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        if _http_url(url) is None:
             return "url must be an http or https URL"
         if "headers" in raw and not _string_map(raw["headers"]):
             return "headers must map names to strings"
-        return None
+        return _invalid_oauth(raw.get("oauth")) or _invalid_exposures(raw) or _invalid_auth(raw)
     if isinstance(command, str) and kind in (None, "stdio"):
         args = raw.get("args", [])
         if not (isinstance(args, list) and all(isinstance(arg, str) for arg in args)):
             return "args must be an array of strings"
         if "env" in raw and not _string_map(raw["env"]):
             return "env must map names to strings"
-        return None
+        if "cwd" in raw and not isinstance(raw["cwd"], str):
+            return "cwd must be a string"
+        return _invalid_exposures(raw)
     return 'the entry needs "command" (stdio) or "url" (streamable HTTP)'
+
+
+def _invalid_base(raw: dict) -> str | None:
+    if "enabled" in raw and not isinstance(raw["enabled"], bool):
+        return "enabled must be a boolean"
+    if "protocol" in raw and raw["protocol"] not in _PROTOCOLS:
+        return 'protocol must be "auto" or "2026-07-28"'
+    if "description" in raw and not isinstance(raw["description"], str):
+        return "description must be a string"
+    timeout = raw.get("timeout")
+    if "timeout" in raw and (
+        isinstance(timeout, bool) or not isinstance(timeout, int | float) or not timeout > 0
+    ):
+        return "timeout must be a positive number of seconds"
+    return None
+
+
+def _exposure(value: object) -> object:
+    return _EXPOSURE_ALIASES.get(value, value) if isinstance(value, str) else value
+
+
+def _invalid_exposures(raw: dict) -> str | None:
+    if "exposure" in raw and _exposure(raw["exposure"]) not in _EXPOSURES:
+        return "exposure must be codemode, deferred, direct or hidden"
+    if "toolExposure" in raw:
+        tools = raw["toolExposure"]
+        if not isinstance(tools, dict):
+            return "toolExposure must map tool names to exposures"
+        if any(_exposure(value) not in _EXPOSURES for value in tools.values()):
+            return "each toolExposure value must be codemode, deferred, direct or hidden"
+    return None
+
+
+def _invalid_auth(raw: dict) -> str | None:
+    if "auth" not in raw:
+        return None
+    auth = raw["auth"]
+    if not isinstance(auth, dict) or not isinstance(auth.get("provider"), str):
+        return "auth.provider must be a provider name"
+    if not auth["provider"]:
+        return "auth.provider must be a provider name"
+    parsed = _http_url(raw["url"])
+    if parsed is None or (parsed.scheme != "https" and parsed.hostname not in _LOOPBACK_HOSTS):
+        return "auth needs an https URL, or http on a loopback host"
+    return None
+
+
+def _invalid_oauth(oauth: object) -> str | None:
+    """pi-mcp's `validateOAuth`, with Pi's check of a `cimd` callback."""
+    if oauth is None:
+        return None
+    if not isinstance(oauth, dict):
+        return "oauth must be an object"
+    for key in ("clientId", "clientSecret", "scope"):
+        if key in oauth and not isinstance(oauth[key], str):
+            return f"oauth.{key} must be a string"
+    port = oauth.get("callbackPort")
+    if "callbackPort" in oauth and (
+        isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535
+    ):
+        return "oauth.callbackPort must be a port number"
+    callback = None
+    if "callbackUrl" in oauth:
+        callback = _loopback_redirect(oauth["callbackUrl"])
+        if callback is None:
+            return "oauth.callbackUrl must be an http URL on a loopback host"
+        callback_port = _explicit_port(callback)
+        if callback_port is not None and "callbackPort" in oauth and callback_port != port:
+            return "oauth.callbackUrl and oauth.callbackPort name different ports"
+    name = oauth.get("clientName")
+    if "clientName" in oauth and (not isinstance(name, str) or not name.strip()):
+        return "oauth.clientName must be a non-empty string"
+    registration = oauth.get("clientRegistration")
+    if "clientRegistration" in oauth and registration not in _REGISTRATIONS:
+        return "oauth.clientRegistration must be auto, dcr or cimd"
+    if registration == "cimd":
+        if "clientId" in oauth or "clientName" in oauth:
+            return 'oauth.clientRegistration "cimd" cannot have a clientId or a clientName'
+        if callback is not None and (callback.hostname == "::1" or callback.path != "/callback"):
+            return 'oauth.clientRegistration "cimd" needs a /callback URL on localhost or 127.0.0.1'
+    if "authServerMetadataUrl" in oauth:
+        metadata = _http_url(oauth["authServerMetadataUrl"])
+        if metadata is None or (
+            metadata.scheme != "https" and metadata.hostname not in _LOOPBACK_HOSTS
+        ):
+            return "oauth.authServerMetadataUrl must be https, or http on a loopback host"
+    return None
+
+
+def _http_url(value: object):
+    """`value` split as a URL when it is `http` or `https` with a host, else `None`."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = urlsplit(value)
+        parsed.port  # noqa: B018 - raises on a port that is not a number
+    except ValueError:
+        return None
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        return None
+    return parsed._replace(scheme=parsed.scheme.lower())
+
+
+def _loopback_redirect(value: object):
+    parsed = _http_url(value)
+    if (
+        parsed is None
+        or parsed.scheme != "http"
+        or parsed.hostname not in _LOOPBACK_HOSTS
+        or parsed.query
+        or parsed.fragment
+    ):
+        return None
+    return parsed
+
+
+def _explicit_port(parsed) -> int | None:
+    """The URL's port as WHATWG reports it: none when it is the scheme's default."""
+    port = parsed.port
+    return None if port is None or port == {"http": 80, "https": 443}[parsed.scheme] else port
 
 
 def _string_map(value: object) -> bool:

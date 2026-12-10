@@ -665,6 +665,25 @@ def _project_loads(graph: Graph, agent_dir: Path, project: Path, user_settings: 
     return True
 
 
+def project_trust_is_undecided(agent_dir: Path, project: Path) -> bool:
+    """Whether Pi asks the person about `project`: no decision in `trust.json`
+    for it or an ancestor, and a `defaultProjectTrust` other than `"always"`
+    and `"never"`. A run without a terminal then skips the project, and an
+    interactive run loads it if the person agrees (Pi 1.9.0
+    `dist/core/project-trust.js`). A file that does not parse counts as
+    decided here; the graph records it as a gap."""
+    try:
+        decision = pi_config.trust_decision(
+            pi_config.load_trust(agent_dir / TRUST_FILENAME), project.resolve()
+        )
+    except (OSError, ValueError):
+        return False
+    if decision is not None:
+        return False
+    settings = pi_config.load_settings(agent_dir / SETTINGS_FILENAME, record_gap=lambda _: None)
+    return settings.get("defaultProjectTrust") not in ("always", "never")
+
+
 def _repository_root(project: Path) -> Path | None:
     """The nearest directory at or above `project` holding `.git`."""
     for directory in (project, *project.parents):

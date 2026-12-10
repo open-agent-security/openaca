@@ -51,8 +51,8 @@ Omit `target`, or pass `<home>/.cursor`, for Cursor.
 Another Cursor `target` fails before discovery.
 Pass `agent_kind="devin"` to collect Devin CLI evidence.
 [Devin policy evidence](#devin-policy-evidence) gives its sources, its root rule and its gaps.
-[Pi policy evidence](#pi-policy-evidence) and [OpenCode policy evidence](#opencode-policy-evidence) specify `agent_kind="pi"` and `agent_kind="opencode"`.
-Neither is implemented yet.
+Pass `agent_kind="pi"` to collect Pi evidence, and `agent_kind="opencode"` to collect OpenCode evidence.
+[Pi policy evidence](#pi-policy-evidence) and [OpenCode policy evidence](#opencode-policy-evidence) give their sources, their root rules and their gaps.
 This selector changes collection only; the managed-settings compiler still targets Claude.
 Codex inventory notes do not fail collection.
 Actual component gaps fail collection by default.
@@ -520,9 +520,6 @@ A finding with no component target stays in `unmapped_posture`.
 
 ## Pi policy evidence
 
-*Proposed (2026-12-10). Not implemented: `POLICY_EVIDENCE_AGENT_KINDS` does not
-include `pi` yet.*
-
 `collect_policy_evidence(policy, project=..., agent_kind="pi")` collects the
 installed composition of the [Pi kind](pi-agent-kind.md).
 The collector adds no Pi parser. It uses the kind's walk and its `mcp.json` merge.
@@ -564,9 +561,7 @@ The `/mcp` command can turn it on in a running session.
 ### Entry validation
 
 Pi 1.9.0 does not load an entry that fails one of these checks.
-The kind's parser does not apply them yet.
-The implementation adds them to the shared merge, so the inventory and the evidence select the same servers.
-The same change updates the [Pi kind spec](pi-agent-kind.md#mcp-servers).
+The kind's merge applies them, so the inventory and the evidence select the same servers.
 
 | Field | Pi 1.9.0 requires |
 |---|---|
@@ -595,6 +590,8 @@ A run that skips the project does not connect it.
 
 A trust decision of `false`, or no decision with the default `"never"`, skips the project.
 The evidence then has the user entries only.
+A trust decision of `true`, or no decision with the default `"always"`, loads the project.
+The evidence then has the project entry of a replaced name only.
 See [ADR-0086](../adrs/0086-bound-pi-and-opencode-policy-evidence-to-configured-servers.md).
 
 ### Selector
@@ -676,9 +673,6 @@ A finding with no component target stays in `unmapped_posture`.
 
 ## OpenCode policy evidence
 
-*Proposed (2026-12-10). Not implemented: `POLICY_EVIDENCE_AGENT_KINDS` does not
-include `opencode` yet.*
-
 `collect_policy_evidence(policy, project=..., agent_kind="opencode")` collects
 the installed composition of the [OpenCode kind](opencode-agent-kind.md).
 The collector adds no OpenCode parser. It uses the kind's precedence and its MCP merge.
@@ -717,14 +711,15 @@ A `{file:}` target can hold a secret, which must not enter the evidence.
 
 - A server is no subject when a token is in the `type`, `command`, `url` or `enabled` of its merged entry.
   It adds one entry to `inventory_gaps`.
-  The entry names the server and the file that holds the token.
+  The entry names the server and its `source_manifest`.
 - A token in `headers` or `environment` does not change the server that runs.
   The server stays a subject. `mcp_header_credential` reads the reference.
 - OpenCode inserts an `{env:}` value with no JSON escaping, so a value can add JSON structure.
   The evidence assumes that it does not.
 
 A token outside a string value makes the file invalid JSON as written.
-The scan already records that file as a gap.
+A token in the host of a URL makes the URL invalid as written.
+In both cases the scan already records the whole file as a gap.
 See [ADR-0087](../adrs/0087-withhold-an-opencode-mcp-server-whose-launch-fields-hold-a-substitution.md).
 
 ### Selector

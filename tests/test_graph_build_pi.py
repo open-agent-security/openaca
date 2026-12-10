@@ -168,6 +168,65 @@ def test_entries_pi_rejects_are_not_components(tmp_path):
     assert len([w for w in warnings if "is not loaded" in w]) == 7
 
 
+def test_entries_that_fail_pi_1_9_field_checks_are_not_components(tmp_path):
+    # Pi 1.9.0 rejects these (pi-mcp `dist/config.js`, `dist/core/mcp-servers.js`).
+    warnings = WarningLog()
+    url = "https://mcp.example.test/mcp"
+    _write_json(
+        tmp_path / ".pi" / "mcp.json",
+        {
+            "mcpServers": {
+                "protocol": {"command": "x", "protocol": "2025-03-26"},
+                "exposure": {"command": "x", "exposure": "always"},
+                "tool-exposure-map": {"command": "x", "toolExposure": ["direct"]},
+                "tool-exposure": {"command": "x", "toolExposure": {"t": "never"}},
+                "description": {"command": "x", "description": 1},
+                "timeout": {"command": "x", "timeout": 0},
+                "cwd": {"command": "x", "cwd": 1},
+                "oauth-port": {"url": url, "oauth": {"callbackPort": 70000}},
+                "oauth-callback": {"url": url, "oauth": {"callbackUrl": "http://example.test/cb"}},
+                "oauth-ports-differ": {
+                    "url": url,
+                    "oauth": {"callbackUrl": "http://localhost:8000/cb", "callbackPort": 9000},
+                },
+                "oauth-registration": {"url": url, "oauth": {"clientRegistration": "manual"}},
+                "oauth-cimd-id": {
+                    "url": url,
+                    "oauth": {"clientRegistration": "cimd", "clientId": "c"},
+                },
+                "oauth-cimd-path": {
+                    "url": url,
+                    "oauth": {
+                        "clientRegistration": "cimd",
+                        "callbackUrl": "http://localhost:8000/other",
+                    },
+                },
+                "oauth-metadata": {
+                    "url": url,
+                    "oauth": {"authServerMetadataUrl": "http://auth.example.test/meta"},
+                },
+                "oauth-name": {"url": url, "oauth": {"clientName": " "}},
+                "kept-alias": {"command": "x", "exposure": "codemode-deferred"},
+                "kept-stateless": {"command": "x", "protocol": "2026-07-28", "timeout": 1.5},
+                "kept-oauth": {
+                    "url": url,
+                    "oauth": {
+                        "clientRegistration": "cimd",
+                        "callbackUrl": "http://localhost:8000/callback",
+                        "callbackPort": 8000,
+                        "authServerMetadataUrl": "http://[::1]:9000/meta",
+                    },
+                },
+            }
+        },
+    )
+
+    servers = _servers(_declared(tmp_path, warnings))
+
+    assert set(servers) == {"kept-alias", "kept-stateless", "kept-oauth"}
+    assert not warnings.gaps
+
+
 def test_a_malformed_mcp_file_is_a_gap(tmp_path):
     warnings = WarningLog()
     _write(tmp_path / ".pi" / "mcp.json", "{not json")
@@ -380,6 +439,41 @@ def test_a_project_server_replaces_a_user_server_of_its_name(tmp_path):
     assert set(servers) == {"git", "user"}
 
 
+def test_a_rejected_project_entry_leaves_the_user_entry_selected(tmp_path):
+    agent = _agent_dir(tmp_path)
+    project = tmp_path / "project"
+    names = ("invalid", "routed", "bad-override", "other_name")
+    _write_json(
+        agent / "mcp.json",
+        {
+            "mcpServers": {
+                "invalid": {"command": "user-invalid"},
+                "routed": {"url": "https://user.example.test/mcp"},
+                "bad-override": {"command": "user-bad-override"},
+                "other_name": {"command": "user-other"},
+            }
+        },
+    )
+    _write_json(
+        project / ".pi" / "mcp.json",
+        {
+            "mcpServers": {
+                "invalid": {"command": "project-invalid", "timeout": -1},
+                "other-name": {"command": "project-other"},
+                "routed": {"url": "https://project.example.test/mcp", "auth": {"provider": "p"}},
+                "bad-override": {"enabled": "no"},
+            }
+        },
+    )
+
+    servers = _servers(_installed(tmp_path, project))
+
+    assert set(servers) == set(names)
+    for name in names:
+        assert servers[name].source_manifest == str(agent / "mcp.json")
+    assert servers["bad-override"].extra["enabled"] is True
+
+
 def test_a_project_override_keeps_the_user_source(tmp_path):
     agent = _agent_dir(tmp_path)
     project = tmp_path / "project"
@@ -400,6 +494,25 @@ def test_a_project_override_keeps_the_user_source(tmp_path):
 
     assert servers["internal"].extra["enabled"] is False
     assert servers["internal"].source_manifest == str(agent / "mcp.json")
+
+
+def test_user_auth_needs_a_provider_and_https_or_a_loopback_host(tmp_path):
+    agent = _agent_dir(tmp_path)
+    warnings = WarningLog()
+    _write_json(
+        agent / "mcp.json",
+        {
+            "mcpServers": {
+                "no-provider": {"url": "https://a.example.test/mcp", "auth": {"provider": ""}},
+                "plain-http": {"url": "http://a.example.test/mcp", "auth": {"provider": "p"}},
+                "loopback": {"url": "http://127.0.0.1:9000/mcp", "auth": {"provider": "p"}},
+                "https": {"url": "https://a.example.test/mcp", "auth": {"provider": "p"}},
+            }
+        },
+    )
+
+    assert set(_servers(_installed(tmp_path, warnings=warnings))) == {"loopback", "https"}
+    assert not warnings.gaps
 
 
 def test_without_a_project_only_the_user_file_is_read(tmp_path):

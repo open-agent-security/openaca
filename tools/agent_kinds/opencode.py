@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import getpass
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from tools.posture import (
 from tools.posture.rules import insecure_transport, mcp_header_credential, mutable_install
 
 KIND_ID = "opencode"
+MANAGED_PLIST_DOMAIN = "ai.opencode.managed"
 DISPLAY_NAME = "OpenCode"
 ROOT_LABEL = "opencode"
 
@@ -78,6 +80,24 @@ def resolve_managed_root() -> Path:
     if sys.platform == "darwin":
         return Path("/Library/Application Support/opencode")
     return Path("/etc/opencode")
+
+
+def managed_preferences_files() -> tuple[Path, ...]:
+    """The macOS managed preferences files OpenCode would read, when they exist
+    (`config/managed.ts`): the user's, then the machine's. OpenCode merges the
+    first that converts last of all its sources. The scan does not read it."""
+    if sys.platform != "darwin":
+        return ()
+    try:
+        user = getpass.getuser() or "user"
+    except (KeyError, OSError):
+        user = "user"
+    base = Path("/Library/Managed Preferences")
+    candidates = (
+        base / user / f"{MANAGED_PLIST_DOMAIN}.plist",
+        base / f"{MANAGED_PLIST_DOMAIN}.plist",
+    )
+    return tuple(path for path in candidates if path.is_file())
 
 
 def discover(ctx: DiscoveryContext) -> list[AgentInstance]:

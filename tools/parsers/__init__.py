@@ -295,9 +295,8 @@ def _is_resolved_codex_plugin_format(manifest_dir: str) -> GuardFn:
     by this registry: `source_unit_count` double-counts one real manifest, and
     a malformed *unused* fallback (or a `.codex-plugin` candidate that fails
     `detect` but still happens to parse) can register a `parse_failed` for a
-    file composition never reads — in either direction, the count disagrees
-    with what `_add_codex_declared_config_mcps`'s plugin branch actually
-    composes.
+    file composition never reads. In either direction, the count disagrees
+    with the manifest `descend` composes for that plugin root.
 
     `resolve_plugin_format` must see the SAME `eval_root`/`spec` gitignore
     context `_find_plugin_roots` resolves this root's plugin format under
@@ -897,9 +896,9 @@ def flatten_grouped(
             # Resolve source_manifest to an absolute path so that relative
             # and absolute references to the same file collapse to the same
             # key. Without this, `--target .` produces a relative path from
-            # the direct rglob hit while _parse_mcp_servers_from_plugin_json
-            # calls Path.resolve() internally, yielding different strings for
-            # the same file and breaking dedup.
+            # the direct rglob hit. `resolve_within` resolves the path a
+            # plugin `mcpServers` string names, so that string is absolute.
+            # The two strings differ for one file, and dedup fails.
             manifest_key = str(Path(r.source_manifest).resolve()) if r.source_manifest else ""
             key = (
                 manifest_key,

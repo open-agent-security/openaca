@@ -332,7 +332,7 @@ CODEX_SURFACE = RepoSurface(
     ),
     # `None`, not `"config.toml"`: Codex's settings-equivalent is TOML, read
     # directly by `tools/parsers/codex_config.py` (via
-    # `_add_codex_declared_config_mcps`/`_add_codex_declared_config_hooks`),
+    # `_add_codex_declared_config_surfaces`),
     # not the JSON-only `claude_settings.parse` this field feeds. Naming it
     # here routed every `.codex/config.toml` through `json.loads`, turning a
     # valid Codex repo's own config into a spurious parse-failure gap.

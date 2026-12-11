@@ -152,9 +152,8 @@ def load(
 def default_managed_dir() -> Path:
     """Where an administrator's Claude Code policy lands, per platform.
 
-    Matches `tools/policy_cli.py`'s own `_default_managed_settings_dir` — that
-    is where OpenACA *writes* policy, so reading anywhere else would mean the
-    tool could not see settings it had just installed.
+    `compile_endpoint_policy` writes the policy artifact in this directory.
+    A scan that reads a different directory misses settings OpenACA just wrote.
     """
     system = platform.system()
     if system == "Darwin":

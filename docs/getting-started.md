@@ -42,8 +42,9 @@ to reproduce a specific build.
 openaca scan endpoint
 ```
 
-This scans your user-level Claude Code config (`~/.claude`). Project-local
-agent config is opt-in:
+This command scans every installed agent kind whose default config directory exists.
+The [CLI reference](reference/cli.md) lists each default directory.
+Project-local agent config is opt-in:
 
 ```bash
 openaca scan endpoint --project /path/to/repo

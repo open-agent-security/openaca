@@ -12,7 +12,7 @@ A subcommand names *where to look*, and each produces the composition source
 rather than restating it: `endpoint` yields `installed`, `repo` yields `declared`.
 `--format json`/`exposure` emit one document per scan — the findings list stays
 flat and each agent appears in its `agents[]` entry — while text emits one card
-per agent (ADR-0047). That is one document and one card today.
+per agent (ADR-0047).
 
 ## Repository scans
 
@@ -43,9 +43,9 @@ with zero components.
 
 ## Endpoint scans
 
-`openaca scan endpoint` reads installed local state for the active agent host.
-For Claude Code, that means user-level config under `~/.claude` by default, or
-`$CLAUDE_CONFIG_DIR` when set.
+`openaca scan endpoint` reads every installed agent kind whose default config directory exists.
+Claude Code uses `$CLAUDE_CONFIG_DIR` when set, and `~/.claude` otherwise.
+The [CLI reference](../reference/cli.md) lists the other default directories.
 
 Endpoint scans are closer to installed ground truth because they can see
 resolved local state such as installed plugins and configured MCP servers.
@@ -55,15 +55,14 @@ is reported with zero components rather than being invisible.
 
 ## Project context
 
-Claude Code also supports project-scoped agent config. Endpoint scans include
-only user-level config unless you opt into project context:
+An endpoint scan omits project config until you pass `--project`:
 
 ```bash
 openaca scan endpoint --project /path/to/repo
 ```
 
-Use `--project .` from inside a repo to ask: what would this local Claude Code
-installation load when used in this project?
+Use `--project .` inside a repo.
+The scan includes the project config that the installed agents load.
 
 ## Same component, different context
 

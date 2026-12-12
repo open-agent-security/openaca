@@ -443,7 +443,7 @@ rule id, and it waits for its own ADR.
 | The dependencies of an npm plugin | The install directory holds a `package-lock.json`. Reading it duplicates the plugin's own package | A vulnerable transitive dependency of a plugin is not matched |
 | A Git, tarball or `file:` plugin spec | The spec does not give `<name>`. Only the files of the install directory give it | Such a plugin has no version |
 | TUI plugins in `tui.json` | They run in the terminal interface, not where tools run | A TUI plugin is missing |
-| Policy evidence | `collect_policy_evidence` admits a kind only after its own review | `opencode` is not in `POLICY_EVIDENCE_AGENT_KINDS` |
+| Policy evidence | `collect_policy_evidence` admits a kind only after its own review | `opencode` is not in `POLICY_EVIDENCE_AGENT_KINDS`. [Policy compiler, OpenCode policy evidence](policy-compiler.md#opencode-policy-evidence) specifies it |
 | `{env:…}` and `{file:…}` in a URL or a command | OpenCode substitutes them before parsing. The scan reads the text as written | Such a server has the identity of its unexpanded text |
 | A merged MCP entry that takes fields from two files of different `type` | A tail case of the deep merge | The component's content comes from the merged entry, and its `source_manifest` from the file that sets `type` |
 | macOS managed preferences | It needs `plutil` | Components that MDM delivers are missing |

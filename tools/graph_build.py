@@ -880,12 +880,7 @@ def _seed_direct_components(
         except ValueError as exc:
             graph.record_gap(f"could not parse {settings_path}: {exc}")
             continue
-        for ref in hook_refs:
-            component_type = _component_type(ref)
-            if not isinstance(component_type, str):
-                continue
-            node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
-            _add_child(graph, target, node)
+        _add_component_refs(graph, target, hook_refs, normalize)
 
 
 def _iter_skill_subdirs_following_symlinks(graph: Graph, skills_dir: Path) -> list[Path]:
@@ -1816,6 +1811,25 @@ def _component_type(ref: ComponentRef) -> object:
     return (ref.extra or {}).get("component_type")
 
 
+def _add_component_refs(
+    graph: Graph,
+    parent: Node,
+    refs: list[ComponentRef],
+    normalize: SourceNormalizer,
+) -> None:
+    """Add one child for each ref that records a string component type.
+
+    A ref with no type, or a type that is not a string, stays out. Settings
+    hooks, Codex config hooks, and standalone hooks files all use this gate.
+    """
+    for ref in refs:
+        component_type = _component_type(ref)
+        if not isinstance(component_type, str):
+            continue
+        node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
+        _add_child(graph, parent, node)
+
+
 def _safe_parse(graph: Graph, parse, manifest: Path) -> list[ComponentRef]:
     """Run a leaf parser, recording and swallowing per-manifest failures.
 
@@ -2377,6 +2391,33 @@ def _add_codex_declared_config_surfaces(
             _seed_codex_config_role(graph, target, config_path, role, normalize)
 
 
+def _add_codex_config_hooks(
+    graph: Graph,
+    target: Node,
+    config_path: Path,
+    config,
+    normalize: SourceNormalizer,
+    *,
+    scope: str,
+) -> None:
+    """Compose the `[hooks]` table of one already-loaded Codex config.
+
+    Declared mode passes project scope. An installed layer passes its own
+    scope. A non-dict `hooks` value is left intact so strict parsing records
+    a gap instead of treating the table as empty.
+    """
+    if not config.hooks:
+        return
+    try:
+        hook_refs = hooks_json.parse_settings_hooks(
+            config_path, config.hooks, scope=scope, strict=True
+        )
+    except ValueError as exc:
+        graph.record_gap(f"could not parse {config_path} hooks: {exc}")
+        return
+    _add_component_refs(graph, target, hook_refs, normalize)
+
+
 def _add_codex_declared_config_hooks(
     graph: Graph,
     target: Node,
@@ -2392,21 +2433,7 @@ def _add_codex_declared_config_hooks(
     way — never a `hooks.json` — had them silently absent from the declared
     graph.
     """
-    if not config.hooks:
-        return
-    try:
-        hook_refs = hooks_json.parse_settings_hooks(
-            config_path, config.hooks, scope="project", strict=True
-        )
-    except ValueError as exc:
-        graph.record_gap(f"could not parse {config_path} hooks: {exc}")
-        return
-    for ref in hook_refs:
-        component_type = _component_type(ref)
-        if not isinstance(component_type, str):
-            continue
-        node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
-        _add_child(graph, target, node)
+    _add_codex_config_hooks(graph, target, config_path, config, normalize, scope="project")
 
 
 def _add_codex_declared_hooks(
@@ -2437,12 +2464,7 @@ def _add_codex_declared_hooks(
             lambda path: hooks_json.parse_standalone_hooks(path, scope="project", strict=True),
             hooks_path,
         )
-        for ref in refs:
-            component_type = _component_type(ref)
-            if not isinstance(component_type, str):
-                continue
-            node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
-            _add_child(graph, target, node)
+        _add_component_refs(graph, target, refs, normalize)
 
 
 def build_codex_declared_graph(
@@ -3001,21 +3023,7 @@ def _seed_codex_hooks_from_layer(
     except Exception as exc:  # noqa: BLE001 - recorded, never fatal
         graph.record_gap(f"could not parse {config_path}: {exc}")
         return
-    if not config.hooks:
-        return
-    try:
-        hook_refs = hooks_json.parse_settings_hooks(
-            config_path, config.hooks, scope=scope, strict=True
-        )
-    except ValueError as exc:
-        graph.record_gap(f"could not parse {config_path} hooks: {exc}")
-        return
-    for ref in hook_refs:
-        component_type = _component_type(ref)
-        if not isinstance(component_type, str):
-            continue
-        node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
-        _add_child(graph, target, node)
+    _add_codex_config_hooks(graph, target, config_path, config, normalize, scope=scope)
 
 
 def _seed_codex_standalone_hooks_file(
@@ -3023,16 +3031,16 @@ def _seed_codex_standalone_hooks_file(
 ) -> None:
     if not hooks_path.is_file():
         return
-    for ref in _safe_parse(
+    _add_component_refs(
         graph,
-        lambda path: hooks_json.parse_standalone_hooks(path, scope=scope, strict=True),
-        hooks_path,
-    ):
-        component_type = _component_type(ref)
-        if not isinstance(component_type, str):
-            continue
-        node = Node(key=occurrence_key(ref, normalize), kind=component_type, ref=ref)
-        _add_child(graph, target, node)
+        target,
+        _safe_parse(
+            graph,
+            lambda path: hooks_json.parse_standalone_hooks(path, scope=scope, strict=True),
+            hooks_path,
+        ),
+        normalize,
+    )
 
 
 def _seed_codex_standalone_hooks(

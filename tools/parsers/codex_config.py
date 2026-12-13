@@ -251,8 +251,7 @@ def load_config(path: Path) -> CodexConfig:
             )
 
     # Malformed input (e.g. `hooks = "bad"`) is preserved rather than coerced to
-    # `{}`: both callers (`graph_build._add_codex_declared_config_hooks`,
-    # `_seed_codex_hooks_from_layer`) already gate on `if not config.hooks`
+    # `{}`: `graph_build._add_codex_config_hooks` gates on `if not config.hooks`
     # before handing this value to `hooks_json.parse_settings_hooks(...,
     # strict=True)`, which raises on a non-dict shape so the caller's
     # `record_gap` sees it. Coercing here (as `mcp_servers` used to, before

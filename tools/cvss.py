@@ -17,6 +17,7 @@ table; this matches what GHSA / NVD / OSV consumers expect to see.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Optional
 
 from cvss import CVSS3, CVSS4
@@ -97,6 +98,22 @@ def is_valid_cvss(severity_type: str, vector: str) -> bool:
     return False
 
 
+def _base_score(
+    vector: str,
+    valid: Callable[[str], bool],
+    parse: Callable[[str], CVSS3 | CVSS4],
+) -> Optional[float]:
+    if not valid(vector):
+        return None
+    try:
+        score = parse(vector).base_score
+    except (CVSSError, ValueError):
+        return None
+    if score is None:
+        return None
+    return float(score)
+
+
 def score_v3(vector: str) -> Optional[float]:
     """Return the CVSS v3.x base score for `vector`, or None if invalid.
 
@@ -105,28 +122,12 @@ def score_v3(vector: str) -> Optional[float]:
     advisory data has been tampered with or carries non-base extensions
     the upstream `cvss` library rejects.
     """
-    if not is_valid_cvss_v3(vector):
-        return None
-    try:
-        score = CVSS3(vector).base_score
-    except (CVSSError, ValueError):
-        return None
-    if score is None:
-        return None
-    return float(score)
+    return _base_score(vector, is_valid_cvss_v3, CVSS3)
 
 
 def score_v4(vector: str) -> Optional[float]:
     """Return the CVSS v4.0 base score for `vector`, or None if invalid."""
-    if not is_valid_cvss_v4(vector):
-        return None
-    try:
-        score = CVSS4(vector).base_score
-    except (CVSSError, ValueError):
-        return None
-    if score is None:
-        return None
-    return float(score)
+    return _base_score(vector, is_valid_cvss_v4, CVSS4)
 
 
 def severity_label(score: Optional[float]) -> str:

@@ -1820,7 +1820,8 @@ def _add_component_refs(
     """Add one child for each ref that records a string component type.
 
     A ref with no type, or a type that is not a string, stays out. Settings
-    hooks, Codex config hooks, and standalone hooks files all use this gate.
+    hooks, Codex config hooks, standalone hooks files, and Devin hooks all
+    use this gate.
     """
     for ref in refs:
         component_type = _component_type(ref)
@@ -2310,6 +2311,7 @@ add_skill_node = _add_skill_node
 ignore_context = _ignore_context
 is_ignored_under = _is_ignored_under
 component_type_of = _component_type
+add_component_refs = _add_component_refs
 safe_parse = _safe_parse
 same_path = _same_path
 resolve_plugin_format = _resolve_plugin_format

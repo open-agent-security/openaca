@@ -34,6 +34,7 @@ from tools.component_ref import ComponentRef
 from tools.graph import Graph, Node
 from tools.graph_build import (
     add_child,
+    add_component_refs,
     add_dep_manifest_packages,
     add_skill_node,
     component_type_of,
@@ -857,7 +858,7 @@ def _add_settings_hooks(
     except ValueError as exc:
         graph.record_gap(f"could not parse {path} hooks: {exc}")
         return
-    _add_hook_refs(graph, parent, refs, normalize)
+    add_component_refs(graph, parent, refs, normalize)
 
 
 def _add_v1_hooks(graph: Graph, parent: Node, path: Path, scope: str, normalize) -> None:
@@ -868,11 +869,4 @@ def _add_v1_hooks(graph: Graph, parent: Node, path: Path, scope: str, normalize)
         lambda hooks_path: hooks_json.parse_whole_file_hooks(hooks_path, scope=scope, strict=True),
         path,
     )
-    _add_hook_refs(graph, parent, refs, normalize)
-
-
-def _add_hook_refs(graph: Graph, parent: Node, refs: list[ComponentRef], normalize) -> None:
-    for ref in refs:
-        kind = component_type_of(ref)
-        if isinstance(kind, str):
-            add_child(graph, parent, Node(key=occurrence_key(ref, normalize), kind=kind, ref=ref))
+    add_component_refs(graph, parent, refs, normalize)

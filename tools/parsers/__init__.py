@@ -283,45 +283,44 @@ CURSOR_MANIFEST_REGISTRY: list[ManifestPattern] = [
 ]
 
 
-def _is_resolved_codex_plugin_format(manifest_dir: str) -> GuardFn:
-    """Claim a Codex plugin-root candidate only if it's the one
-    `_resolve_plugin_format` actually picks for that root.
+def _matches_resolved_plugin_format(
+    path: Path,
+    root: Path | None,
+    spec: GitIgnoreSpec | None,
+    surface: RepoSurface,
+    manifest_dir: str,
+) -> bool:
+    """Whether composition selects the format with this manifest directory.
 
-    Composition reads exactly one manifest per plugin root — the first
-    candidate in `CODEX_SURFACE.plugin_formats` that both exists and
-    qualifies (ADR-0053: "first qualifying candidate", not first path-shape
-    match). Without this guard, a root carrying both `.codex-plugin/plugin.json`
-    and `.claude-plugin/plugin.json` has BOTH claimed and parsed independently
-    by this registry: `source_unit_count` double-counts one real manifest, and
-    a malformed *unused* fallback (or a `.codex-plugin` candidate that fails
-    `detect` but still happens to parse) can register a `parse_failed` for a
-    file composition never reads. In either direction, the count disagrees
-    with the manifest `descend` composes for that plugin root.
+    The root is `plugin_root_for_manifest`, the same helper discovery uses.
+    A manifest-dir format keeps the file one level below the root. An empty
+    manifest directory keeps `plugin.json` in the root. `root` and `spec`
+    are the walk's gitignore context. Omitting them makes a gitignored
+    higher-precedence candidate look present, and this guard then rejects
+    the fallback composition reads.
 
-    `resolve_plugin_format` must see the SAME `eval_root`/`spec` gitignore
-    context `_find_plugin_roots` resolves this root's plugin format under
-    (`root`/`spec` here are exactly that: the scan root and gitignore spec
-    the walk calling this guard is using) — passing none, as an earlier
-    version of this guard did, makes it treat a gitignored higher-precedence
-    candidate as present. A root where `.codex-plugin/plugin.json` is
-    gitignored but `.claude-plugin/plugin.json` is not would then have this
-    guard pick the invisible `.codex-plugin` candidate and reject the visible
-    `.claude-plugin` one composition actually reads — the exact double-count/
-    phantom-failure bug this guard exists to prevent, just for the opposite
-    candidate.
-
-    Local import: `tools.graph_build` imports `tools.parsers` at module scope
-    (same cycle `plugin_owned_roots` already breaks this way for
-    `tools.graph_build_cursor`).
+    Local import: `tools.graph_build` imports `tools.parsers` at module scope.
     """
+    from tools.graph_build import plugin_root_for_manifest, resolve_plugin_format
 
+    plugin_root = None
+    for fmt in surface.plugin_formats:
+        if fmt.manifest_dir != manifest_dir:
+            continue
+        plugin_root = plugin_root_for_manifest(path, fmt)
+        if plugin_root is not None:
+            break
+    if plugin_root is None:
+        return False
+    resolved = resolve_plugin_format(plugin_root, surface, eval_root=root, spec=spec)
+    return resolved is not None and resolved.manifest_dir == manifest_dir
+
+
+def _is_resolved_codex_plugin_format(manifest_dir: str) -> GuardFn:
     def guard(path: Path, root: Path | None = None, spec: GitIgnoreSpec | None = None) -> bool:
-        from tools.graph_build import resolve_plugin_format
         from tools.repo_surface import CODEX_SURFACE
 
-        plugin_root = path.parent.parent
-        fmt = resolve_plugin_format(plugin_root, CODEX_SURFACE, eval_root=root, spec=spec)
-        return fmt is not None and fmt.manifest_dir == manifest_dir
+        return _matches_resolved_plugin_format(path, root, spec, CODEX_SURFACE, manifest_dir)
 
     return guard
 
@@ -409,17 +408,10 @@ def _is_first_devin_agent_file(path: Path, root=None, spec=None) -> bool:
 
 
 def _is_resolved_devin_plugin_format(manifest_dir: str) -> GuardFn:
-    """Claim a Devin plugin-root candidate only if it is the one composition's
-    first-qualifying-candidate resolution picks — the same guard Codex's two
-    candidates use, over Devin's three."""
-
     def guard(path: Path, root: Path | None = None, spec: GitIgnoreSpec | None = None) -> bool:
-        from tools.graph_build import resolve_plugin_format
         from tools.repo_surface import DEVIN_SURFACE
 
-        plugin_root = path.parent.parent if manifest_dir else path.parent
-        fmt = resolve_plugin_format(plugin_root, DEVIN_SURFACE, eval_root=root, spec=spec)
-        return fmt is not None and fmt.manifest_dir == manifest_dir
+        return _matches_resolved_plugin_format(path, root, spec, DEVIN_SURFACE, manifest_dir)
 
     return guard
 

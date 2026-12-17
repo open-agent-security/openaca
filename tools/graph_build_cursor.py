@@ -44,6 +44,7 @@ from tools.graph_build import (
     ignore_context,
     is_ignored_under,
     make_normalizer,
+    matches_nested_skill_dir,
     occurrence_key,
     plugin_manifest_path,
     plugin_root_for_manifest,
@@ -1013,15 +1014,7 @@ def _is_cursor_skill_md(path: Path, root: Path, surface: RepoSurface = CURSOR_SU
         return False
     if not parts or parts[-1] != "SKILL.md":
         return False
-    for i in range(len(parts) - 2):
-        if parts[i] not in surface.skill_config_dirs:
-            continue
-        if parts[i + 1] in surface.excluded_skill_dirs:
-            continue
-        if parts[i + 1] != surface.project_skills_subdir:
-            continue
-        return True
-    return False
+    return matches_nested_skill_dir(parts, surface)
 
 
 def _add_scoped_mcps(

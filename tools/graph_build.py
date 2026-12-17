@@ -1539,6 +1539,24 @@ def _add_project_skills(
         )
 
 
+def _matches_nested_skill_dir(parts: tuple[str, ...], surface: RepoSurface) -> bool:
+    """Whether `parts` sits under `<config>/<skills>/` at any depth.
+
+    Cursor's skill walk and a repo surface that sets `skill_config_dirs`
+    both use this test. One copy keeps a nested skill that one walk accepts
+    from being dropped by the other.
+    """
+    for i in range(len(parts) - 2):
+        if parts[i] not in surface.skill_config_dirs:
+            continue
+        if parts[i + 1] in surface.excluded_skill_dirs:
+            continue
+        if parts[i + 1] != surface.project_skills_subdir:
+            continue
+        return True
+    return False
+
+
 def _is_project_skill_md(
     path: Path, root: Path, surface: RepoSurface = CLAUDE_CODE_SURFACE
 ) -> bool:
@@ -1546,26 +1564,17 @@ def _is_project_skill_md(
 
     Claude Code (empty `skill_config_dirs`) is a one-level walk:
     `.../<config_dir>/<project_skills_subdir>/<name>/SKILL.md`. A kind that
-    sets `skill_config_dirs` (Codex) means recursive nesting beneath
-    `<config_dir>/<project_skills_subdir>/`, matching
-    `graph_build_cursor._is_cursor_skill_md`'s any-depth walk — this mirrors
-    that so `CODEX_MANIFEST_REGISTRY`'s `**/.codex/skills/**/SKILL.md` glob
-    and graph composition agree on what a Codex skill is.
+    sets `skill_config_dirs` (Codex) uses `_matches_nested_skill_dir`, the
+    same any-depth test Cursor's skill walk uses, so the
+    `**/.codex/skills/**/SKILL.md` registry glob and graph composition agree
+    on what a Codex skill is.
     """
     try:
         parts = path.relative_to(root).parts
     except ValueError:
         return False
     if surface.skill_config_dirs:
-        for i in range(len(parts) - 2):
-            if parts[i] not in surface.skill_config_dirs:
-                continue
-            if parts[i + 1] in surface.excluded_skill_dirs:
-                continue
-            if parts[i + 1] != surface.project_skills_subdir:
-                continue
-            return True
-        return False
+        return _matches_nested_skill_dir(parts, surface)
     # parts == (..., config_dir, project_skills_subdir, "<name>", "SKILL.md")
     return (
         len(parts) >= 4
@@ -2310,6 +2319,7 @@ descend_into_plugin = _descend_into_plugin
 add_skill_node = _add_skill_node
 ignore_context = _ignore_context
 is_ignored_under = _is_ignored_under
+matches_nested_skill_dir = _matches_nested_skill_dir
 component_type_of = _component_type
 add_component_refs = _add_component_refs
 safe_parse = _safe_parse

@@ -278,6 +278,24 @@ def _normalize_alias(value: object) -> str:
     return normalized
 
 
+def _append_unique_json_object(path: Path, seen: set[Path], out: list[tuple[Path, dict]]) -> None:
+    """Append `path` when it is a JSON object this scan has not read.
+
+    The key is the resolved path, so two names for one file count once.
+    A read or parse failure is skipped.
+    """
+    resolved = path.resolve()
+    if resolved in seen:
+        return
+    seen.add(resolved)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return
+    if isinstance(data, dict):
+        out.append((path, data))
+
+
 def collect_mcp_manifests(
     roots: list[Path],
     include_gitignored: bool = True,
@@ -310,31 +328,13 @@ def collect_mcp_manifests(
             for path in root.rglob(name):
                 if is_ignored(path.relative_to(root), spec):
                     continue
-                resolved = path.resolve()
-                if resolved in seen:
-                    continue
-                seen.add(resolved)
-                try:
-                    data = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                    continue
-                if isinstance(data, dict):
-                    out.append((path, data))
+                _append_unique_json_object(path, seen, out)
         for path in root.rglob(_PLUGIN_MANIFEST_NAME):
             if path.parent.name != _PLUGIN_MANIFEST_PARENT_DIR:
                 continue
             if is_ignored(path.relative_to(root), spec):
                 continue
-            resolved = path.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                continue
-            if isinstance(data, dict):
-                out.append((path, data))
+            _append_unique_json_object(path, seen, out)
     return out
 
 
@@ -355,16 +355,7 @@ def collect_settings_manifests(
                 continue
             if is_ignored(path.relative_to(root), spec):
                 continue
-            resolved = path.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                continue
-            if isinstance(data, dict):
-                out.append((path, data))
+            _append_unique_json_object(path, seen, out)
     return out
 
 
@@ -403,16 +394,7 @@ def collect_endpoint_mcp_manifests(
     for path in direct_paths:
         if not path.is_file():
             continue
-        resolved = path.resolve()
-        if resolved in seen:
-            continue
-        seen.add(resolved)
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if isinstance(data, dict):
-            out.append((path, data))
+        _append_unique_json_object(path, seen, out)
 
     native_refs = [ref for ref in refs if (ref.extra or {}).get("claude_mcp_scope") is not None]
     out.extend(_uncovered_ref_mcp_manifests(native_refs, out))

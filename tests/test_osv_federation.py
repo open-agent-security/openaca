@@ -4,11 +4,17 @@ Network is mocked at the urllib.request boundary; tests never hit the
 real OSV.dev endpoint.
 """
 
+import io
+import urllib.error
 from unittest.mock import patch
+
+import pytest
 
 from tools.component_ref import ComponentRef
 from tools.osv_federation import (
     OsvQuery,
+    _get_json,
+    _post_json,
     augment_corpus,
     collect_osv_queries,
     is_queryable,
@@ -404,6 +410,32 @@ def test_augment_fails_soft_on_network_error():
         augmented, warnings = augment_corpus(refs=refs, base_corpus=base)
     assert augmented == base
     assert any("osv.dev" in w.lower() for w in warnings)
+
+
+def _http_error(url: str) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(
+        url=url,
+        code=503,
+        msg="unavailable",
+        hdrs={},  # type: ignore[arg-type]
+        fp=io.BytesIO(b'{"error":"unavailable"}'),
+    )
+
+
+def test_post_json_closes_http_error_response():
+    error = _http_error("https://api.osv.dev/v1/querybatch")
+    with patch("urllib.request.urlopen", side_effect=error):
+        with pytest.raises(urllib.error.HTTPError):
+            _post_json("https://api.osv.dev/v1/querybatch", {"queries": []})
+    assert error.closed
+
+
+def test_get_json_closes_http_error_response():
+    error = _http_error("https://api.osv.dev/v1/vulns/GHSA-xxxx")
+    with patch("urllib.request.urlopen", side_effect=error):
+        with pytest.raises(urllib.error.HTTPError):
+            _get_json("https://api.osv.dev/v1/vulns/GHSA-xxxx")
+    assert error.closed
 
 
 def test_augment_dedupes_purls_within_a_scan():

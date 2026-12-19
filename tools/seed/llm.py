@@ -352,7 +352,11 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> di
         with urllib.request.urlopen(req, timeout=120) as response:
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
+        # urlopen raises before the `with` can close the error response.
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")
+        finally:
+            exc.close()
         raise LLMProviderError(f"LLM provider returned HTTP {exc.code}: {detail}") from exc
     except (OSError, json.JSONDecodeError) as exc:
         raise LLMProviderError(f"LLM provider request failed: {exc}") from exc

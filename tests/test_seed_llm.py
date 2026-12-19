@@ -232,6 +232,7 @@ def test_post_json_raises_provider_error_on_http_failure():
     with unittest.mock.patch("urllib.request.urlopen", side_effect=http_error):
         with pytest.raises(llm.LLMProviderError, match="HTTP 400"):
             llm._post_json("https://api.openai.com/v1/chat/completions", {}, {})
+    assert http_error.closed
 
 
 def test_call_openai_raises_provider_error_when_choices_missing():

@@ -264,16 +264,24 @@ def _get_vuln(vuln_id: str) -> dict[str, Any]:
     return _get_json(_VULN_URL.format(id=vuln_id))
 
 
+def _urlopen_json(req: urllib.request.Request) -> Any:
+    try:
+        with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # urlopen raises before the `with` can close the error response.
+        exc.close()
+        raise
+
+
 def _post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
-    with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return _urlopen_json(req)
 
 
 def _get_json(url: str) -> dict[str, Any]:
     req = urllib.request.Request(url, method="GET")
-    with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return _urlopen_json(req)

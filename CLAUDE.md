@@ -121,11 +121,8 @@ V0 ships:
 1. Overlay-only schema (`database_specific.openaca`: taxonomies, evidence level,
    threat_kind on MAL records); `type: exposure` and `type: config` reserved
    but rejected.
-2. Manifest parsers for `package.json`, `mcp.json`, `.claude-plugin/plugin.json`,
-   `.claude/settings.json`. Cursor manifests are in scope as of plan 042
-   (`cursor` is a registered agent kind) and Codex manifests as of plan 043
-   (`codex`, including TOML `config.toml` and `agents/*.toml`); Windsurf
-   manifests remain V1.
+2. Manifest parsers for the registered agent kinds: Claude Code, Cursor,
+   Codex, Devin CLI, Pi, and OpenCode. Windsurf manifests remain V1.
 3. 5+ bundled OpenACA overlays (`overlays/*.yaml`) keyed on upstream OSV record
    IDs (GHSA / CVE / OSV / PYSEC / MAL), adding agent-context taxonomies and
    evidence level. Scans query OSV.dev and merge overlays into the returned

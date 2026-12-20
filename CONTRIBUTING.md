@@ -46,7 +46,7 @@ You should now have these CLIs (invoked via `uv run`):
 - `uv run openaca scan repo --target REPO --sarif OUT` — run the
   reference scanner against a repository.
 - `uv run openaca scan endpoint --project REPO` — run the reference
-  scanner against a Claude Code endpoint context.
+  scanner against every installed agent kind, with project-local config.
 
 Run the test suite:
 

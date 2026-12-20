@@ -179,9 +179,9 @@ them with a general-purpose SCA scanner.
 
 ## Supported manifests
 
-The table below is Claude Code's manifest set. Cursor is a second, separately
-scoped agent kind — see `docs/specs/cursor-agent-kind.md` for the manifests it
-reads.
+The [coverage by agent kind](#coverage-by-agent-kind) table lists the files
+each registered kind reads. The table below maps Claude Code manifests to the
+identifiers OpenACA emits.
 
 | Manifest | Detects | Identifier emitted |
 |---|---|---|

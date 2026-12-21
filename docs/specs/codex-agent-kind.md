@@ -252,7 +252,7 @@ and be complete — which is what makes `--config-dir` honest here.
 | `scan endpoint` | every registered kind, each at its own default root |
 | `scan endpoint --kind codex` | Codex only, at `$CODEX_HOME` or `~/.codex` |
 | `scan endpoint --config-dir DIR --kind codex` | Codex only, rooted at `DIR` |
-| `scan endpoint --config-dir DIR` | rejected — ambiguous with three kinds registered |
+| `scan endpoint --config-dir DIR` | rejected. The flag is ambiguous when more than one kind is registered |
 
 Repo mode takes no `--kind`: a repository declares whatever it declares, and
 discovery decides.

@@ -18,28 +18,25 @@ per agent (ADR-0047).
 
 `openaca scan repo` walks supported manifests under `--target`.
 
-It covers:
-
-- committed project-host config such as `.claude/settings.json`,
-  `.claude/skills`, `.claude/commands`, and `.claude/agents`;
-- manifest-backed SDK config such as a root `.mcp.json` used by an agent
-  framework;
-- agent-component package manifests, such as `package.json` or
-  `pyproject.toml` inside a Claude Code plugin.
+It covers the files that each registered agent kind reads.
+The [coverage reference](../reference/coverage.md) lists those files
+for Claude Code, Cursor, Codex, Devin CLI, Pi, and OpenCode.
 
 Repository findings mean: this repository declares a component or dependency
 that OpenACA can inventory, assess, or match. They do not prove the deployed
 application loaded that component at runtime.
 
 **A repo declaring no agent produces no document.** Evidence of a declared agent
-is a *file* the runtime owns — `.claude/settings.json`, a skill, a command, a
-subagent, `.claude-plugin/plugin.json`, or the project `.mcp.json`. An empty
-`.claude/` directory is not evidence (Git does not preserve one, so it is not a
-portable declaration), and neither is a bare `mcp.json`, which no runtime owns
-exclusively. A repository of ordinary package manifests declares no agent, so
-`scan repo` reports that and exits `0` — this is the deliberate asymmetry with
-`endpoint`, where an installed runtime with no configuration is a real agent
-with zero components.
+is a file that a registered runtime owns. Each per-kind spec names those files.
+
+An empty `.claude/` directory is not evidence. Git does not preserve an empty
+directory, so it is not a portable declaration. A bare `mcp.json` is also not
+evidence, because no runtime owns that name exclusively.
+
+A repository of ordinary package manifests declares no agent, so `scan repo`
+reports that and exits `0`. This is the deliberate asymmetry with `endpoint`.
+There, an installed runtime with no configuration is a real agent with zero
+components.
 
 ## Endpoint scans
 

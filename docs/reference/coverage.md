@@ -161,7 +161,7 @@ Cell markers:
 
 | Tier | What it reads | V0 status |
 |---|---|---|
-| **1. Declarative manifests** (host-specific) | `.claude/settings.json`, `.claude-plugin/plugin.json`, `mcp.json`, `.mcp.json`, `claude_desktop_config.json`, `installed_plugins.json` in endpoint mode, `SKILL.md`, `hooks/hooks.json`, `.claude/commands/*.md`, `.claude/agents/*.md` | V0 |
+| **1. Declarative manifests** (host-specific) | Host config, plugin manifests, MCP config, skills, hooks, commands, and subagents for each registered kind. See the coverage-by-kind table. | V0 |
 | **2. Dependency manifests** (universal) | `package.json`, `pyproject.toml`, lockfiles inside active plugins | V0 |
 | **3. SDK-aware code extraction** (host-specific SAST-like) | inline SDK configuration such as `query({ mcpServers: ... })` or `Agent(tools=[...])` | V1 |
 | **4. Runtime observation** | live tool invocations or runtime attestation | Not implemented in the OSS scanner today |

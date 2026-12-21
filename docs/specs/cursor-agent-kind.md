@@ -143,8 +143,8 @@ section is that consequence, stated as the CLI contract.
 
 ### Where a kind is selected
 
-`--kind` is a knob on the endpoint commands — `scan endpoint`, `bom endpoint`,
-`remote sync endpoint` — and on no others.
+`--kind` is a knob on the endpoint commands `scan endpoint` and `bom endpoint`.
+It is a knob on no other command.
 
 Repo mode has no kind selector. It fans out over every registered kind, so a
 repository whose only Cursor-owned evidence is `.agents/skills/` yields a Cursor
@@ -220,9 +220,8 @@ follow from this spec rather than from the invocation:
 - **Per-agent BOM output is named by kind**, so a Cursor document lands beside a
   Claude Code one rather than overwriting it. Cursor is a singleton kind, so its
   agent reference carries no agent-id segment.
-- **A dry-run remote sync reflects kind selection identically to a scan.** The
-  rules above are one contract across all three endpoint commands, not three
-  similar ones.
+- **Kind selection matches across endpoint commands.** The rules above are one
+  contract for `scan endpoint` and `bom endpoint`.
 
 ### What the CLI cannot express
 

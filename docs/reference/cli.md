@@ -231,9 +231,9 @@ Use `openaca scan --help` for the complete generated option list.
 
 ## Agent BOM commands
 
-A BOM describes one **agent**, and each command emits one document per agent it
-discovers — one or more, since Claude Code and Cursor are both registered
-kinds; a repo or endpoint declaring evidence for both emits two documents.
+A BOM describes one **agent**. Each command emits one document per agent it
+discovers. A repository or endpoint with more than one registered agent emits
+one document for each of those agents.
 
 Generate an Agent BOM for each agent a repository declares:
 

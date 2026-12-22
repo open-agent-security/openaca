@@ -32,17 +32,15 @@ import zipfile
 from pathlib import Path
 
 import click
-import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from tools.overlays import load_overlays
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 
 def load_corpus(overlays_root: Path) -> list[dict]:
-    corpus: list[dict] = []
-    for path in sorted(overlays_root.rglob("*.yaml")):
-        corpus.append(yaml.safe_load(path.read_text()))
-    return corpus
+    return load_overlays(overlays_root)
 
 
 def _ensure_clean(dist: Path) -> None:

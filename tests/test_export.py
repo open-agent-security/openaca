@@ -3,7 +3,8 @@ import json
 import pytest
 import yaml
 
-from tools.export import build, load_corpus
+from tools.export import build
+from tools.overlays import load_overlays
 
 
 @pytest.fixture
@@ -15,8 +16,8 @@ def sample_corpus(tmp_path, fixtures_dir):
     return tmp_path
 
 
-def test_load_corpus_returns_one_advisory(sample_corpus):
-    corpus = load_corpus(sample_corpus / "advisories")
+def test_load_overlays_returns_one_advisory(sample_corpus):
+    corpus = load_overlays(sample_corpus / "advisories")
     assert len(corpus) == 1
     assert corpus[0]["id"] == "CVE-2026-0001"
 

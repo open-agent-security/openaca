@@ -234,6 +234,18 @@ def test_findings_and_mutable_install_share_recorded_path_and_keep_fallbacks():
     ]
 
 
+def test_skill_capability_reuses_recorded_component_path_and_keeps_fallback():
+    from tools.posture.rules.skill_capability import _component_path
+
+    recorded = ComponentRef(
+        name="deploy",
+        extra={"component_path": [{"type": "plugin", "name": "demo"}, {"name": 1}]},
+    )
+    assert _component_path(recorded) == [{"type": "plugin", "name": "demo"}]
+    assert _component_path(ComponentRef(name="deploy", extra={"component_path": []})) == []
+    assert _component_path(ComponentRef(name="deploy")) == [{"type": "skill", "name": "deploy"}]
+
+
 def test_component_type_for_keeps_a_recorded_nonempty_string():
     assert component_type_for(ComponentRef(extra={"component_type": "skill"})) == "skill"
     assert component_type_for(ComponentRef(extra={"component_type": "  "})) == "  "

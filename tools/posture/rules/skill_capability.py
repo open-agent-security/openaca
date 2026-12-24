@@ -12,7 +12,12 @@ from tools.capability_extract import (
     _executable_tool_base,
     _read_frontmatter,
 )
-from tools.component_ref import ComponentRef, bom_ref_for, canonical_component_identity
+from tools.component_ref import (
+    ComponentRef,
+    bom_ref_for,
+    canonical_component_identity,
+    component_path_entries,
+)
 from tools.posture.finding import PostureFinding, Standards
 
 RULE_ID = "openaca-posture-skill-executable-tool"
@@ -89,14 +94,10 @@ def _allowed_executable_tool_finding(
 
 
 def _component_path(ref: ComponentRef) -> list[dict[str, str]]:
-    raw = (ref.extra or {}).get("component_path")
-    if isinstance(raw, list):
-        return [
-            {"type": str(item.get("type")), "name": str(item.get("name"))}
-            for item in raw
-            if isinstance(item, dict)
-            and item.get("type") is not None
-            and item.get("name") is not None
-        ]
+    recorded = component_path_entries(ref)
+    if recorded is not None:
+        return recorded
+    if isinstance((ref.extra or {}).get("component_path"), list):
+        return []
     name = ref.name or canonical_component_identity(ref)
     return [{"type": "skill", "name": name}] if name else []

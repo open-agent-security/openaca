@@ -40,9 +40,10 @@ Run them in order; later plans depend on earlier ones unless noted.
 | 033 | [Composition graph](033-composition-graph.md) | ✅ Done | 032 |
 | 034 | [MCP launch dependency resolution](034-mcp-launch-dependency-resolution.md) | ✅ Done | 033 |
 | 035 | [Plugin-first CLI primitives](035-plugin-first-cli-primitives.md) | ✅ Done | 034 |
-| 036 | [Triage command and exposure reports](036-triage-and-exposure-reports.md) | ⏸ Pending | 033, 035 |
-| 037 | [Agent component capability extraction](037-capability-extraction.md) | ⏸ Pending | 033 |
+| 036 | [Triage command and exposure reports](036-triage-and-exposure-reports.md) | ✅ Done | 033, 035 |
+| 037 | [Agent component capability extraction](037-capability-extraction.md) | ✅ Done | 033 |
 | 038 | [Source-stable component identity](038-source-stable-component-identity.md) | ✅ Done | 033, 034, 037 |
+| 039 | [Default taxonomy surfacing in scan output](039-default-taxonomy-surfacing.md) | ✅ Done | 015, 022 |
 | 040 | [Multi-agent support](040-multi-agent-support.md) | ✅ Done | 038 |
 | 041 | [Collector agent-rooted uploads](041-collector-agent-rooted-uploads.md) | ✅ Done | 040 |
 | 042 | [Cursor agent kind](042-cursor-agent-kind.md) | ✅ Done | 040 |

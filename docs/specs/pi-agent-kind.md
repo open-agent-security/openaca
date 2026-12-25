@@ -395,6 +395,8 @@ with `enabled: false` is reported by neither, as for Codex.
   extensions in code.
 - **Windows** (ADR-0069).
 - **Policy evidence.** `collect_policy_evidence` does not accept `pi` yet.
+  [Policy compiler, Pi policy evidence](policy-compiler.md#pi-policy-evidence)
+  specifies it.
 
 ## Decisions
 

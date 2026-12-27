@@ -3,6 +3,6 @@ contact_links:
   - name: Security disclosure
     url: https://github.com/open-agent-security/openaca/security/advisories/new
     about: Private security advisories for OpenACA-the-scanner bugs. See SECURITY.md.
-  - name: Beta tester guide
-    url: https://github.com/open-agent-security/openaca-demo/blob/main/BETA-TESTER-GUIDE.md
-    about: Beta-tester guide (hosted in the public openaca-demo repo since openaca is private during the closed beta).
+  - name: Documentation
+    url: https://github.com/open-agent-security/openaca/blob/main/docs/README.md
+    about: Install OpenACA, run a scan, and read the CLI reference.

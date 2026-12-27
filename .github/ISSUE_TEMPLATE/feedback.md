@@ -1,11 +1,10 @@
 ---
-name: Beta feedback
-about: Report scanner ergonomics, coverage gaps, or workflow fit during the 0.1.0bN beta.
-title: '[beta] '
-labels: ['beta']
+name: Feedback
+about: Report scanner ergonomics, coverage gaps, or workflow fit.
+title: '[feedback] '
 ---
 
-<!-- Thanks for testing OpenACA. Fields marked (required) are the ones I look at first. -->
+<!-- Thanks for trying OpenACA. Fill the fields marked (required). -->
 
 ### Feedback type (required)
 

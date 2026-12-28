@@ -1075,7 +1075,7 @@ def descend(
     here (Task 2.3). Endpoint mode is Task 2.4.
     """
     if parent.kind == "target":
-        # Plugins are discovered at ANY depth (parity with parse_repo, which
+        # Plugins are discovered at ANY depth (parity with parse_repo_grouped, which
         # matches `.claude-plugin/plugin.json` anywhere in the tree). Each plugin
         # root is a boundary handoff: the plugin owns its entire subtree, so its
         # bundled skills/deps hang off the plugin node, never off the target
@@ -1260,7 +1260,7 @@ def _find_plugin_roots(
     record_gap: Callable[[str], None] | None = None,
 ) -> list[tuple[Path, PluginFormat]]:
     """Plugin roots are dirs containing one of `surface.plugin_formats`'
-    `<manifest_dir>/<manifest_filename>`, at ANY depth (parity with parse_repo).
+    `<manifest_dir>/<manifest_filename>`, at ANY depth (parity with parse_repo_grouped).
     Discovery uses the same gitignore-aware walk as project-skill discovery so
     we skip `node_modules/`, `.git/`, gitignored dirs. Returns each plugin
     root paired with the `PluginFormat` `_resolve_plugin_format` picked for it

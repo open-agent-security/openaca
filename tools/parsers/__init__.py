@@ -654,7 +654,7 @@ OPENCODE_MANIFEST_REGISTRY: list[ManifestPattern] = [
 ]
 
 # Compat alias: today's flat registry, kept byte-identical in content so
-# `parse_repo`/`parse_repo_grouped` no-arg defaults, and
+# `parse_repo_grouped` no-arg defaults, and
 # `claude_code.KIND.manifest_patterns == tuple(REGISTRY)`, are unaffected.
 REGISTRY: list[ManifestPattern] = [*HOST_AGNOSTIC_REGISTRY, *CLAUDE_CODE_MANIFEST_REGISTRY]
 
@@ -758,7 +758,7 @@ def parse_repo_grouped(
 
     Per-manifest groups preserve duplicates intentionally — verbose output
     should show what each manifest declared, even if another manifest's parse
-    path discovered the same component. Use `flatten_grouped` (or `parse_repo`)
+    path discovered the same component. Use `flatten_grouped`
     when a deduplicated cross-manifest ref list is needed for matching/SARIF;
     those callers want one finding per logical component, not per discovery
     path.
@@ -905,9 +905,3 @@ def flatten_grouped(
             seen.add(key)
             refs.append(r)
     return refs
-
-
-def parse_repo(root: Path, include_gitignored: bool = False) -> list[ComponentRef]:
-    """Walk `root` and return deduplicated ComponentRefs from all known manifests."""
-    grouped, _ = parse_repo_grouped(root, include_gitignored=include_gitignored)
-    return flatten_grouped(grouped)

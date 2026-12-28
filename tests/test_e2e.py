@@ -616,7 +616,7 @@ def test_openaca_export_cli_against_real_corpus(tmp_path):
 
 
 def test_openaca_scan_cli_finds_real_advisory():
-    """Plan 005 cross-layer wiring: parse_repo → matcher → SARIF, end-to-end.
+    """Plan 005 cross-layer wiring: scan → matcher → SARIF, end-to-end.
 
     Invokes the registered `openaca scan` console script (the same path the
     Action's composite step runs) against the exposed-mcp fixture using the

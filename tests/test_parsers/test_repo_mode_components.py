@@ -10,13 +10,18 @@ is None.
 import json
 from pathlib import Path
 
-from tools.parsers import flatten_grouped, parse_repo, parse_repo_grouped
+from tools.parsers import flatten_grouped, parse_repo_grouped
 
 REPOS = Path(__file__).parent.parent / "fixtures" / "repos"
 
 
+def _repo_refs(root: Path):
+    grouped, _ = parse_repo_grouped(root)
+    return flatten_grouped(grouped)
+
+
 def test_repo_mode_emits_declared_skill():
-    refs = parse_repo(REPOS / "declared-components")
+    refs = _repo_refs(REPOS / "declared-components")
     skill_refs = [r for r in refs if r.extra.get("component_type") == "skill"]
     assert len(skill_refs) == 1
     assert skill_refs[0].name == "bootstrap"
@@ -25,7 +30,7 @@ def test_repo_mode_emits_declared_skill():
 
 
 def test_repo_mode_emits_declared_command():
-    refs = parse_repo(REPOS / "declared-components")
+    refs = _repo_refs(REPOS / "declared-components")
     cmd_refs = [r for r in refs if r.extra.get("component_type") == "command"]
     assert len(cmd_refs) == 1
     assert cmd_refs[0].component_identity == "claude-command/deploy"
@@ -34,7 +39,7 @@ def test_repo_mode_emits_declared_command():
 def test_repo_mode_emits_declared_agent_with_frontmatter_name_override():
     """The fixture's agent file is named `reviewer.md` but the frontmatter
     declares `name: code-reviewer`. Identity should use the declared name."""
-    refs = parse_repo(REPOS / "declared-components")
+    refs = _repo_refs(REPOS / "declared-components")
     agent_refs = [r for r in refs if r.extra.get("component_type") == "agent"]
     assert len(agent_refs) == 1
     assert agent_refs[0].component_identity == "claude-agent/code-reviewer"
@@ -47,7 +52,7 @@ def test_repo_mode_emits_nested_declared_skill(tmp_path):
         "---\nname: ui-review\nmetadata:\n  version: 1.0.0\n---\nreview ui\n"
     )
 
-    refs = parse_repo(tmp_path)
+    refs = _repo_refs(tmp_path)
 
     assert any(r.component_identity == "skill/ui-review@1.0.0" for r in refs)
 
@@ -57,7 +62,7 @@ def test_repo_mode_emits_nested_declared_command(tmp_path):
     command_dir.mkdir(parents=True)
     (command_dir / "component.md").write_text("build component\n")
 
-    refs = parse_repo(tmp_path)
+    refs = _repo_refs(tmp_path)
 
     assert any(r.component_identity == "claude-command/component" for r in refs)
 
@@ -67,7 +72,7 @@ def test_repo_mode_emits_nested_declared_agent(tmp_path):
     agent_dir.mkdir(parents=True)
     (agent_dir / "code.md").write_text("---\nname: code-reviewer\n---\nreview\n")
 
-    refs = parse_repo(tmp_path)
+    refs = _repo_refs(tmp_path)
 
     assert any(r.component_identity == "claude-agent/code-reviewer" for r in refs)
 
@@ -76,9 +81,9 @@ def test_repo_mode_dedupes_mcp_when_plugin_json_string_path_overlaps():
     """The sample-plugin-string-mcp fixture has BOTH a .mcp.json at root AND
     a plugin.json that points at the same file via `mcpServers: "./.mcp.json"`.
     The registry walks both paths; without dedup, the same npm package would
-    emit twice. parse_repo (via flatten_grouped) must dedup so matching and
+    emit twice. flatten_grouped must dedup so matching and
     SARIF report each component once."""
-    refs = parse_repo(REPOS / "sample-plugin-string-mcp")
+    refs = _repo_refs(REPOS / "sample-plugin-string-mcp")
     npm_refs = [r for r in refs if r.ecosystem == "npm" and r.name == "@example/test-mcp"]
     # Exactly one ref despite two discovery paths.
     assert len(npm_refs) == 1
@@ -92,7 +97,7 @@ def test_repo_mode_dedupes_mcp_with_relative_target(monkeypatch):
     plugin `mcpServers` string names, so that string is absolute. Without
     an absolute key in `flatten_grouped`, the duplicate leaks through."""
     monkeypatch.chdir(REPOS)
-    refs = parse_repo(Path("sample-plugin-string-mcp"))
+    refs = _repo_refs(Path("sample-plugin-string-mcp"))
     npm_refs = [r for r in refs if r.ecosystem == "npm" and r.name == "@example/test-mcp"]
     assert len(npm_refs) == 1
 

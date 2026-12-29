@@ -182,26 +182,32 @@ remediation guidance.
 
 ## Verbose output
 
-Pass `-v` or `--verbose` for parser and attribution detail:
+Pass `-v` or `--verbose` to print scan diagnostics on stderr.
+
+Text output still writes the inventory card on stdout.
+The card format is the same as a default scan.
+
+Repo mode `-v` writes overlay and federation lines:
 
 ```text
-# repo mode -v
 loaded 6 OpenACA overlay(s)
-loaded 1 OSV advisory record(s)
-scanned 87 manifest(s), 70 component(s):
-  external_plugins/discord/package.json — 2 component(s)
-  external_plugins/fakechat/.mcp.json — 1 component(s)
-  ...
-
-# endpoint mode -v
-loaded 6 OpenACA overlay(s)
-loaded 1 OSV advisory record(s)
-detected config_dir=/Users/.../.claude (mode=endpoint)
-resolved 14 active plugin(s):
-  claude-plugin/claude-plugins-official/supabase@0.1.6 (sha: <short>) [scope=user]
-  claude-plugin/claude-plugins-official/superpowers@5.1.0 (sha: <short>) [scope=user]
-  ...
+federation: no queryable OSV.dev targets
+federation: skipped 3 ref(s) without supported OSV.dev query (agent=1, command=1, skill=1)
 ```
+
+Endpoint mode `-v` writes one scan-scope line per agent.
+It then writes the overlay and federation lines:
+
+```text
+detected config_dir=/Users/.../.claude, project=(none) (mode=endpoint)
+loaded 6 OpenACA overlay(s)
+federation: no queryable OSV.dev targets
+```
+
+When `--project` is omitted, endpoint `-v` also writes the project-context note.
+
+The inventory tree uses graph identities.
+One example is `plugin/<marketplace>/<name>@<version>`.
 
 ## Scan output and agents
 

@@ -39,7 +39,12 @@ from tools.observations import (
 )
 from tools.posture import PostureFinding, run_posture_rules
 from tools.posture.agent_surface import agent_extra_posture_manifests, agent_posture_manifests
-from tools.scan import _component_gap_count, _count_active_plugins
+from tools.scan import (
+    _component_gap_count,
+    _count_active_plugins,
+    _filter_agent_scope_refs,
+    _refs_from_graph,
+)
 
 __all__ = [
     "CollectedAgent",
@@ -47,8 +52,6 @@ __all__ = [
     "collect_for_agent",
     "collect_installed_agents",
 ]
-
-_AGENT_SCOPES = frozenset({"agent-component", "agent-dependency"})
 
 
 class ScannerUnavailable(Exception):
@@ -205,16 +208,7 @@ def _agent_refs(agent: AgentInstance, warnings: list[str]) -> tuple[Graph, list[
     rather than every graph-build internal.
     """
     graph = build_agent_graph(agent, warnings=warnings)
-    all_refs = [
-        replace(
-            node.ref,
-            scope=graph.scope_of(node),
-            extra={**(node.ref.extra or {}), "bom_ref": node.key},
-        )
-        for node in graph.nodes.values()
-        if node.ref is not None
-    ]
-    return graph, [r for r in all_refs if r.scope in _AGENT_SCOPES]
+    return graph, _filter_agent_scope_refs(_refs_from_graph(graph))
 
 
 def _collect_scanner_findings(

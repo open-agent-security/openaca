@@ -1,11 +1,10 @@
 # Posture findings
 
-Posture findings are scanner-emitted configuration-hygiene checks. They're
-distinct from vulnerability findings: no CVE lookup, no overlay record, no
-OpenACA ID minted. They flag risky agent-composition shapes
-(unpinned installs, `http://` MCP endpoints, endpoint overrides, and MCP
-auto-approval, and broad skill capabilities) that wouldn't surface in a
-corpus-driven scan.
+Posture findings are scanner-emitted configuration-hygiene checks.
+They are distinct from vulnerability findings: no CVE lookup, no overlay
+record, and no OpenACA ID minted. They flag risky agent-composition
+shapes that a corpus-driven scan would not surface. The table below
+lists every shipped rule.
 
 Posture rules are gated behind `--include-posture`:
 
@@ -26,13 +25,11 @@ not gate.
 ## Why this exists
 
 A repo or endpoint with no matched CVEs returns "no findings" today.
-That's accurate, but the typical reaction is "did the tool even do
-anything?" Posture rules give first-scan signal independent of the
-corpus: even a clean install gets *some* visible output if it has
-unpinned MCPs, `http://` endpoints, endpoint overrides, MCP auto-approval, or
-skills with executable tool access.
+That result is accurate, but a first scan can still look empty.
+Posture rules give a signal that does not depend on the corpus.
+A clean install still gets visible output when any listed rule fires.
 
-## V0 rules
+## Rules
 
 | Rule ID | Title | Severity | Confidence |
 | --- | --- | --- | --- |
@@ -42,6 +39,8 @@ skills with executable tool access.
 | [`openaca-posture-mcp-auto-approve`](openaca-posture-mcp-auto-approve.md) | MCP server has auto-approval enabled | medium | medium |
 | [`openaca-posture-mcp-header-credential`](openaca-posture-mcp-header-credential.md) | MCP authentication header contains a literal credential | medium | high |
 | [`openaca-posture-skill-executable-tool`](openaca-posture-skill-executable-tool.md) | Skill declares executable tool access | low | high |
+| [`openaca-posture-command-policy-allow`](openaca-posture-command-policy-allow.md) | Shell command runs without approval | medium | high |
+| [`openaca-posture-project-trust`](openaca-posture-project-trust.md) | Directory is marked trusted | medium | high |
 
 ## Standards mapping
 

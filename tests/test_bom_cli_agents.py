@@ -764,12 +764,13 @@ def test_bom_repo_reads_the_agent_s_own_manifest_registry(tmp_path, monkeypatch)
 
     import tools.agent_kinds as agent_kinds
     import tools.bom_cli
+    from tools.parsers import ManifestPattern
     from tools.parsers.mcp_json import parse as parse_mcp
 
     kind = register_synthetic_kind(monkeypatch, agent_ids=["a"])
     # `AgentKind` is frozen — build the surface-bearing kind directly rather
     # than mutating the fixture's instance, then re-register it.
-    kind = replace(kind, manifest_patterns=((".mcp.json", parse_mcp),))
+    kind = replace(kind, manifest_patterns=(ManifestPattern(".mcp.json", parse_mcp),))
     monkeypatch.setattr(agent_kinds, "REGISTRY", (kind,))
 
     seen_registries = []

@@ -28,7 +28,6 @@ from tools.parsers import (
     claude_skill,
     mcp_json,
     package_json,
-    pyproject_toml,
 )
 from tools.parsers import _parse_repo_agent_plugins as parse_repo_agent_plugins
 from tools.parsers import _parse_repo_cursor_agent as parse_repo_cursor_agent
@@ -381,20 +380,6 @@ def test_registry_still_counts_a_standalone_native_plugin_not_nested_under_anoth
     matched_paths = {path for path, _ in grouped}
     assert (standalone / "plugin.json") in matched_paths
     assert n_found == 2
-
-
-def test_two_tuple_registry_entries_still_work(tmp_path):
-    """Existing call sites construct/read plain 2-tuples — normalize them
-    rather than requiring every caller to migrate to `ManifestPattern`."""
-    from tools.parsers import parse_repo_grouped
-
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
-
-    grouped, n_found = parse_repo_grouped(
-        tmp_path, registry=(("pyproject.toml", pyproject_toml.parse),)
-    )
-    assert n_found == 1
-    assert len(grouped) == 1
 
 
 def test_cursor_registry_counts_non_md_command_and_agent_extensions(tmp_path):

@@ -51,6 +51,8 @@ Omit `target`, or pass `<home>/.cursor`, for Cursor.
 Another Cursor `target` fails before discovery.
 Pass `agent_kind="devin"` to collect Devin CLI evidence.
 [Devin policy evidence](#devin-policy-evidence) gives its sources, its root rule and its gaps.
+[Pi policy evidence](#pi-policy-evidence) and [OpenCode policy evidence](#opencode-policy-evidence) specify `agent_kind="pi"` and `agent_kind="opencode"`.
+Neither is implemented yet.
 This selector changes collection only; the managed-settings compiler still targets Claude.
 Codex inventory notes do not fail collection.
 Actual component gaps fail collection by default.
@@ -109,6 +111,8 @@ interception. It does not delete or rewrite agent configuration.
 | [0079](../adrs/0079-devin-store-plugins-are-policy-evidence-gaps.md) | A Devin store plugin is a policy evidence gap until its bundle layout is verified ([Devin policy evidence](#devin-policy-evidence)) |
 | [0080](../adrs/0080-compose-devin-store-plugins-from-the-cache.md) | A Devin store plugin of an observed install kind is composed from its cache copy, and a shadowed plugin server stays an occurrence ([Plugins](#plugins)) |
 | [0071](../adrs/0071-devin-cli-refuses-config-dir.md) | Devin refuses a relocated configuration root ([Devin policy evidence](#devin-policy-evidence)) |
+| [0086](../adrs/0086-bound-pi-and-opencode-policy-evidence-to-configured-servers.md) | Pi and OpenCode evidence holds the servers that files configure. A note does not fail strict collection, and an undecided Pi project keeps both entries of a replaced name ([Pi policy evidence](#pi-policy-evidence), [OpenCode policy evidence](#opencode-policy-evidence)) |
+| [0087](../adrs/0087-withhold-an-opencode-mcp-server-whose-launch-fields-hold-a-substitution.md) | An OpenCode server with `{env:}` or `{file:}` in a launch field is no subject and is a gap ([Substitutions](#substitutions)) |
 
 ## Policy document
 
@@ -513,6 +517,292 @@ These rules are `insecure_transport`, `mcp_header_credential`, `mutable_install`
 `skill_capability`, `mcp_auto_approve` and `command_policy_allow`.
 `mcp_auto_approve` reads `mcp__…` allow entries in the merged `permissions` lists.
 A finding with no component target stays in `unmapped_posture`.
+
+## Pi policy evidence
+
+*Proposed (2026-12-10). Not implemented: `POLICY_EVIDENCE_AGENT_KINDS` does not
+include `pi` yet.*
+
+`collect_policy_evidence(policy, project=..., agent_kind="pi")` collects the
+installed composition of the [Pi kind](pi-agent-kind.md).
+The collector adds no Pi parser. It uses the kind's walk and its `mcp.json` merge.
+
+The kind audit reads Pi 1.5.2.
+The MCP rules in this section were read again from the Pi 1.9.0 packages,
+`@earendil-works/pi-coding-agent` and `@earendil-works/pi-mcp`.
+The packages were read, not run.
+The `mcp.json` merge is the same in both releases.
+Entry validation is stricter in 1.9.0. See [Entry validation](#entry-validation).
+
+### Root
+
+Pi has no relocatable configuration root for a scan (ADR-0081).
+Omit `target`, or pass the agent directory that Pi reads.
+That directory is `$PI_CODING_AGENT_DIR` with a leading `~` expanded, else `~/.pi/agent`.
+Another `target` fails with `PolicyEvaluationError` before discovery.
+Pass `project` to include `<project>/.pi/mcp.json`.
+Pi's `--agent-dir` flag moves the agent directory for one run. A scan cannot see that flag.
+
+### MCP sources
+
+| Scope | File | Read when |
+|---|---|---|
+| User | `<agent>/mcp.json` | Always |
+| Project | `<project>/.pi/mcp.json` | The project is trusted, or its trust is undecided ([Project trust](#project-trust-and-policy-evidence)) |
+
+Selection follows the kind's merge rules ([Pi kind, MCP servers](pi-agent-kind.md#mcp-servers)).
+Two consequences of these rules matter for policy:
+
+- A project entry that Pi rejects does not remove the user entry of its name.
+  The user entry stays selected. This applies to an invalid entry, a name clash,
+  a project URL entry with `auth`, and a failed override.
+- An entry with `url` and `command` and no `type` is a URL server. Pi does not use its `command`.
+
+A server with `enabled: false` is a subject, with `enabled` `false`.
+The `/mcp` command can turn it on in a running session.
+
+### Entry validation
+
+Pi 1.9.0 does not load an entry that fails one of these checks.
+The kind's parser does not apply them yet.
+The implementation adds them to the shared merge, so the inventory and the evidence select the same servers.
+The same change updates the [Pi kind spec](pi-agent-kind.md#mcp-servers).
+
+| Field | Pi 1.9.0 requires |
+|---|---|
+| `protocol` | `auto` or `2026-07-28`. The check is new in Pi 1.8.0 |
+| `exposure`, each value of `toolExposure` | `codemode`, `codemode-deferred`, `deferred`, `direct` or `hidden` |
+| `auth` | An object with a non-empty string `provider`. The server URL is `https`, or `http` on a loopback host |
+| `oauth` | The field rules in `pi-mcp` `dist/config.js` |
+| `description`, `cwd` | A string |
+| `timeout` | A number greater than 0 |
+
+Pi expands a leading `~` in `command` and in each `args` value when it starts a server.
+It expands no variable in `command`, `args` or `url`.
+The evidence keeps the values as written.
+
+### Project trust and policy evidence
+
+The inventory composes a project with no trust decision as a trusted run loads it (ADR-0081).
+A run without a terminal skips that project. An interactive run asks the person.
+So for an undecided project, the scan cannot know which entry a run selects.
+
+When the project's trust is undecided, the evidence keeps both entries of a name that the project replaces.
+The user entry and the project entry are each an occurrence of the name.
+The consumer gets two subjects for the name and applies its uncertainty behavior.
+A project server with a new name stays one subject.
+A run that skips the project does not connect it.
+
+A trust decision of `false`, or no decision with the default `"never"`, skips the project.
+The evidence then has the user entries only.
+See [ADR-0086](../adrs/0086-bound-pi-and-opencode-policy-evidence-to-configured-servers.md).
+
+### Selector
+
+Pi names an MCP tool `mcp__<server>__<tool>`.
+It replaces each character outside `[A-Za-z0-9_]` with `_`.
+A configured name holds only letters, digits, `_` and `-`.
+So the server part of the tool name is the configured name with each `-` replaced by `_`.
+
+An extension gets the call in its `tool_call` event, in `toolName`:
+
+- A call in `direct` exposure has the `mcp__` name.
+  So does a call in `deferred` exposure after `tool_search` loads the tool.
+- In `codemode` exposure, the model calls the `codemode` tool with a script.
+  Pi sends one more `tool_call` event for each MCP call in the script.
+  That event has the `mcp__` name and a `parentToolCallId`.
+- `list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource`
+  name the server in `input.server`, as configured.
+- A `hidden` tool cannot be called and sends no event.
+
+The consumer finds each configured server whose `mcp__<server>__` prefix starts `toolName`.
+Pi rejects two configured names that differ only in `-` and `_`.
+Two names can still both match, for example `a` and `a__b`.
+The consumer then keeps the ambiguity.
+
+Pi shortens a tool name longer than 64 characters to 55 characters, `_` and an 8-character hash.
+It does the same when a tool of another server already has the name.
+A shortened name can lose part of the server name.
+Then no configured server matches, and the consumer applies its uncertainty behavior.
+The last `component_path` entry holds the configured name.
+
+### Not collected
+
+These sources add a server, or change what runs, with no file that the collector reads:
+
+- An extension that calls `pi.registerMcpServer`.
+  A configured name wins over a registered name, and the names are compared with `-` and `_` folded.
+  A configured entry with `enabled: false` also wins.
+  So a registration adds only a new name.
+- An extension tool with an `mcp__` name. An extension tool replaces a built-in tool of the same name.
+- The flags `--agent-dir`, `-e` and `--no-extensions`.
+- `--no-mcp`, `-builtin:mcp` in settings `extensions`, and an extension that replaces `/mcp`.
+  Each one stops Pi from connecting the configured servers. The evidence still lists them.
+
+These sources add no entry to `inventory_gaps` (ADR-0086).
+A call to a server that no file configures resolves to no subject.
+
+### Plugins and skills
+
+A package and an extension are each a `plugin` (ADR-0082).
+Neither has a `plugin@marketplace` identifier or a marketplace source.
+So only the `plugins` default applies to them.
+A prompt template is a `command`, and the `skills` default applies to it.
+A package that settings declare and that is not on disk stays a gap ([Pi kind, Coverage](pi-agent-kind.md#coverage)).
+
+### Notes and gaps
+
+Strict collection fails on a gap, not on a note, as for Codex.
+An undecided project and a rejected entry are notes.
+A file that does not parse and a package with no install are gaps.
+
+### Posture
+
+The kind's posture rules apply to the selected servers.
+These rules are `insecure_transport`, `mcp_header_credential`, `mutable_install`,
+`skill_capability` and `project_trust`.
+A finding with no component target stays in `unmapped_posture`.
+
+### Verification
+
+| Invariant | Test |
+|---|---|
+| `pi` is in `POLICY_EVIDENCE_AGENT_KINDS`, and another `target` fails before discovery | `tests/test_policy_evidence.py` |
+| A note does not fail strict collection. A gap does | `tests/test_policy_evidence.py` |
+| A rejected project entry leaves the user entry selected, for each cause that Pi MCP sources lists | `tests/test_graph_build_pi.py` |
+| An entry that fails a check in [Entry validation](#entry-validation) is no subject | `tests/test_graph_build_pi.py` |
+| An undecided project keeps both entries of a replaced name. A decided project keeps one | `tests/test_policy_evidence.py` |
+| A blocked command or URL target blocks the selected server | `tests/test_policy_evidence.py` |
+
+## OpenCode policy evidence
+
+*Proposed (2026-12-10). Not implemented: `POLICY_EVIDENCE_AGENT_KINDS` does not
+include `opencode` yet.*
+
+`collect_policy_evidence(policy, project=..., agent_kind="opencode")` collects
+the installed composition of the [OpenCode kind](opencode-agent-kind.md).
+The collector adds no OpenCode parser. It uses the kind's precedence and its MCP merge.
+
+The kind audit reads OpenCode v1.19.5.
+The rules in this section were read from the source at v1.19.6, commit `f4e363c`.
+The source was read, not run.
+`config/`, `mcp/` and `plugin/` are the same in both releases.
+
+### Root
+
+OpenCode has no relocatable configuration root for a scan (ADR-0083).
+Omit `target`, or pass the configuration root that OpenCode reads.
+That root is `$XDG_CONFIG_HOME/opencode` when the variable is an absolute path, else `~/.config/opencode`.
+Another `target` fails with `PolicyEvaluationError` before discovery.
+The plugin cache and the managed directory follow their own rules ([OpenCode kind, Roots](opencode-agent-kind.md#roots)).
+Pass `project` to include the project layers.
+
+### MCP sources
+
+Selection is the kind's merge ([OpenCode kind, MCP servers](opencode-agent-kind.md#mcp-servers)).
+The configuration files merge deep, in [precedence](opencode-agent-kind.md#precedence) order.
+A merged entry with no `type` is no subject.
+The managed `opencode.json` merges last of the files that the scan reads.
+It can change any field of a server, but it cannot remove a server or forbid a name.
+
+A server with `enabled: false` is a subject, with `enabled` `false`.
+`POST /mcp/<name>/connect` turns it on in a running instance.
+
+### Substitutions
+
+OpenCode replaces `{env:NAME}` and `{file:path}` in the text of a file before it parses the file.
+The scan cannot know these values.
+The scan does not run with the environment of OpenCode.
+A `{file:}` target can hold a secret, which must not enter the evidence.
+
+- A server is no subject when a token is in the `type`, `command`, `url` or `enabled` of its merged entry.
+  It adds one entry to `inventory_gaps`.
+  The entry names the server and the file that holds the token.
+- A token in `headers` or `environment` does not change the server that runs.
+  The server stays a subject. `mcp_header_credential` reads the reference.
+- OpenCode inserts an `{env:}` value with no JSON escaping, so a value can add JSON structure.
+  The evidence assumes that it does not.
+
+A token outside a string value makes the file invalid JSON as written.
+The scan already records that file as a gap.
+See [ADR-0087](../adrs/0087-withhold-an-opencode-mcp-server-whose-launch-fields-hold-a-substitution.md).
+
+### Selector
+
+OpenCode names an MCP tool `sanitize(server) + "_" + sanitize(tool)` (`mcp/catalog.ts`).
+`sanitize` replaces each character outside `[a-zA-Z0-9_-]` with `_`.
+The name has no prefix, no truncation and no hash.
+
+A plugin gets the call in its `tool.execute.before` hook, in `input.tool`.
+The hook runs for each MCP call, before OpenCode's own permission check.
+With `OPENCODE_EXPERIMENTAL_CODE_MODE`, MCP tools are reached through the `execute` tool.
+The hook then runs once for each MCP call in the program.
+
+The consumer finds each configured server whose `sanitize(name) + "_"` starts `input.tool`.
+The split is not unique:
+
+- A server name and a tool name can both hold `_`.
+  Server `a` with tool `b_c`, and server `a_b` with tool `c`, both give `a_b_c`.
+- Two server names can give one sanitized name, for example `a.b` and `a_b`.
+
+The consumer keeps the ambiguity when more than one server matches.
+OpenCode itself keeps one tool for each name. Which one it keeps depends on the order in which the servers connect.
+
+An MCP tool replaces a built-in tool that has the same name.
+The built-in tools with `_` in their name are `apply_patch`, `plan_exit`,
+`list_mcp_resources`, `list_mcp_resource_templates` and `read_mcp_resource`.
+When a configured server matches one of these names, the call can come from either tool.
+The consumer keeps that ambiguity too.
+The last `component_path` entry holds the configured name.
+
+### Not collected
+
+These sources add a server, or replace the server behind a configured name, with no file that the collector reads:
+
+- `POST /mcp`, and the ACP methods `session/new`, `session/load`, `session/resume` and `session/fork`.
+  Each one adds or replaces a server by name, in memory, for the whole instance.
+- A plugin's `config` hook. It gets the merged configuration before OpenCode builds its MCP state.
+  It can add, change or remove a server. A plugin can also call `mcp.add`.
+- Remote configuration from `.well-known/opencode` and from the account organization.
+- `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `OPENCODE_CONFIG_CONTENT`.
+- Configuration files above a project with no `.git` ([OpenCode kind, Out of the first pass](opencode-agent-kind.md#out-of-the-first-pass)).
+
+These sources add no entry to `inventory_gaps` (ADR-0086).
+A call to a server that no file configures resolves to no subject.
+The evidence gives the configured server for a name.
+It does not certify the server that the name reaches while OpenCode runs.
+
+On macOS, a managed preferences file for the `ai.opencode.managed` domain merges after every other file.
+It can change the command or URL of a server.
+The collector does not read it yet. When the file exists, it adds one entry to `inventory_gaps`.
+
+### Plugins, commands and agents
+
+An npm plugin and a local plugin are each a `plugin`.
+Neither has a `plugin@marketplace` identifier or a marketplace source.
+So only the `plugins` default applies to them.
+A command is a `command`, and the `skills` default applies to it.
+An agent has no admission category, so it is no subject.
+A `skills.urls` entry stays a gap ([OpenCode kind, Coverage](opencode-agent-kind.md#coverage)).
+
+### Notes and gaps
+
+Strict collection fails on a gap, not on a note, as for Codex.
+
+### Posture
+
+The kind's posture rules apply to the selected servers.
+These rules are `insecure_transport`, `mcp_header_credential` and `mutable_install`.
+
+### Verification
+
+| Invariant | Test |
+|---|---|
+| `opencode` is in `POLICY_EVIDENCE_AGENT_KINDS`, and another `target` fails before discovery | `tests/test_policy_evidence.py` |
+| A token in `type`, `command`, `url` or `enabled` withholds the server and adds a gap. A token in `headers` or `environment` does not | `tests/test_policy_evidence.py` |
+| A managed preferences file adds a gap | `tests/test_policy_evidence.py` |
+| A disabled server is a subject with `enabled` `false` | `tests/test_policy_evidence.py` |
+| A blocked command or URL target blocks the selected server | `tests/test_policy_evidence.py` |
 
 ## Claude Code target
 

@@ -1126,6 +1126,7 @@ def test_agent_scan_prep_counts_each_kind_s_own_manifest_registry_separately(tmp
     `manifest_patterns`, not the global registry."""
     from tools.agent_kinds import AgentInstance, AgentKind
     from tools.graph import Graph
+    from tools.parsers import ManifestPattern
     from tools.parsers.mcp_json import parse as parse_mcp
     from tools.parsers.package_json import parse as parse_package
     from tools.scan import _agent_scan_prep
@@ -1147,8 +1148,8 @@ def test_agent_scan_prep_counts_each_kind_s_own_manifest_registry_separately(tmp
 
     # kind-a's only manifest pattern is the malformed .mcp.json; kind-b's is the
     # well-formed package.json.
-    kind_a = kind_with(((".mcp.json", parse_mcp),), "kind-a")
-    kind_b = kind_with((("package.json", parse_package),), "kind-b")
+    kind_a = kind_with((ManifestPattern(".mcp.json", parse_mcp),), "kind-a")
+    kind_b = kind_with((ManifestPattern("package.json", parse_package),), "kind-b")
 
     def agent_for(kind_id):
         return AgentInstance(

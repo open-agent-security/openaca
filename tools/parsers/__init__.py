@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, NamedTuple, Union
+from typing import TYPE_CHECKING, Callable, NamedTuple
 
 from pathspec import GitIgnoreSpec
 
@@ -60,9 +60,6 @@ class ManifestPattern(NamedTuple):
     pattern: str
     parser: ParserFn
     guard: GuardFn | None = None
-
-
-RegistryEntry = Union[ManifestPattern, tuple[str, ParserFn]]
 
 
 def _parse_repo_command(path: Path) -> list[ComponentRef]:
@@ -659,13 +656,6 @@ OPENCODE_MANIFEST_REGISTRY: list[ManifestPattern] = [
 REGISTRY: list[ManifestPattern] = [*HOST_AGNOSTIC_REGISTRY, *CLAUDE_CODE_MANIFEST_REGISTRY]
 
 
-def _normalize_registry_entry(entry: RegistryEntry) -> ManifestPattern:
-    if isinstance(entry, ManifestPattern):
-        return entry
-    pattern, parser = entry
-    return ManifestPattern(pattern, parser)
-
-
 _pattern_cache: dict[str, GitIgnoreSpec] = {}
 
 
@@ -734,7 +724,7 @@ def parse_repo_grouped(
     root: Path,
     include_gitignored: bool = False,
     *,
-    registry: Sequence[RegistryEntry] = REGISTRY,
+    registry: Sequence[ManifestPattern] = REGISTRY,
     surface: RepoSurface | None = None,
 ) -> tuple[list[tuple[Path, list[ComponentRef]]], int]:
     """Walk `root` and return (per-manifest results, total paths matched).
@@ -770,12 +760,11 @@ def parse_repo_grouped(
     rather than the union.
     """
     spec = None if include_gitignored else load_gitignore_spec(root)
-    normalized_registry = [_normalize_registry_entry(entry) for entry in registry]
     owned_roots = plugin_owned_roots(root, surface, include_gitignored=include_gitignored)
     grouped: list[tuple[Path, list[ComponentRef]]] = []
     n_found = 0
     for path in iter_unignored_files(root, spec):
-        for entry in normalized_registry:
+        for entry in registry:
             if not _entry_claims(path, root, entry, owned_roots, surface, spec):
                 continue
             n_found += 1
@@ -793,7 +782,7 @@ def parse_repo_grouped(
 
 def parse_repo_registry_counts(
     root: Path,
-    registries: Mapping[str, Sequence[RegistryEntry]],
+    registries: Mapping[str, Sequence[ManifestPattern]],
     include_gitignored: bool = False,
     *,
     surfaces: Mapping[str, RepoSurface | None] | None = None,
@@ -811,10 +800,6 @@ def parse_repo_registry_counts(
     keeps the two accounting layers about the same paths from disagreeing.
     """
     spec = None if include_gitignored else load_gitignore_spec(root)
-    normalized = {
-        key: [_normalize_registry_entry(entry) for entry in registry]
-        for key, registry in registries.items()
-    }
     # Per kind, not once for the walk: ownership depends on which plugin
     # formats the kind realizes, so two kinds sharing a root can disagree
     # about whether a given directory is a plugin — and each must be judged
@@ -823,7 +808,7 @@ def parse_repo_registry_counts(
         key: plugin_owned_roots(
             root, (surfaces or {}).get(key), include_gitignored=include_gitignored
         )
-        for key in normalized
+        for key in registries
     }
     per_key_found = dict.fromkeys(registries, 0)
     per_key_failed = dict.fromkeys(registries, 0)
@@ -832,7 +817,7 @@ def parse_repo_registry_counts(
     for path in iter_unignored_files(root, spec):
         union_matched = False
         union_ok = True
-        for key, entries in normalized.items():
+        for key, entries in registries.items():
             for entry in entries:
                 if not _entry_claims(
                     path, root, entry, owned_by_key[key], (surfaces or {}).get(key), spec

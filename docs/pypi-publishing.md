@@ -45,19 +45,22 @@ steps below are for the cases where the skill isn't being used.
    the existing files' shape: H1 title with theme, `## Highlights`
    bullets, `## Install`, `## Compatibility`.
 3. Merge the release-prep PR to `main`.
-4. Tag the exact version on `main` and push the tag:
+4. Start the `Publish PyPI` workflow with the merged commit. Use the
+   "Run workflow" button on the Actions page, or:
 
    ```bash
-   git checkout main
-   git pull --ff-only
-   git tag v0.1.0b2
-   git push origin v0.1.0b2
+   git fetch origin
+   gh api -X POST repos/open-agent-security/openaca/actions/workflows/publish-pypi.yml/dispatches \
+     -f ref=main -f "inputs[commit]=$(git rev-parse origin/main)"
    ```
 
-The `Publish PyPI` workflow builds the package, verifies the tag name
-matches `pyproject.toml`, verifies the notes file exists, runs the
-local quality gates, checks package metadata with `twine check`, and
-publishes to PyPI through OIDC. After PyPI publish succeeds, the
+   Do not push a tag. The workflow makes it.
+
+The `Publish PyPI` workflow verifies that the commit is on `main` and
+that its version has no tag yet, verifies the notes file exists, runs the
+local quality gates, builds the package, checks package metadata with
+`twine check`, creates the `v<version>` tag, and publishes to PyPI
+through OIDC. After PyPI publish succeeds, the
 `release-github` job creates the GitHub Release object from the notes
 file.
 

@@ -1,6 +1,6 @@
 ---
 name: release-openaca
-description: Use when cutting a new openaca PyPI release. Walks through version bump, LLM-judged release-notes drafting, pre-flight checks, tag, and push — enforces the publish-pypi.yml notes-file gate so the GitHub Releases page can't silently drift from PyPI.
+description: Use when cutting a new openaca PyPI release. Walks through version bump, LLM-judged release-notes drafting, pre-flight checks, and starting the publish workflow — enforces the publish-pypi.yml notes-file gate so the GitHub Releases page can't silently drift from PyPI.
 ---
 
 # release-openaca
@@ -9,7 +9,7 @@ End-to-end release procedure for the `openaca` Python package. The
 workflow at `.github/workflows/publish-pypi.yml` enforces a notes-file
 gate (`docs/releases/v<version>.md`) before PyPI publish — this skill is
 the human-side counterpart that drafts the file with LLM judgment,
-runs the pre-flight checks, and pushes the tag.
+runs the pre-flight checks, and starts the workflow.
 
 **Announce at start:** "I'm using the release-openaca skill to cut a new
 openaca release."
@@ -37,8 +37,7 @@ The skill needs to know:
 Run from the openaca repo root. Stop and ask if any fails.
 
 ```bash
-# On main, clean tree
-git rev-parse --abbrev-ref HEAD                    # must be main
+# At origin/main (the branch name does not matter), clean tree
 git status --porcelain                              # must be empty
 git fetch --tags origin
 git rev-parse --verify "v<version>" 2>/dev/null    # MUST FAIL — tag not yet exists
@@ -214,40 +213,50 @@ Release prep for <version>.
 
 - Bumps \`pyproject.toml\` to <version>
 - Adds release notes at \`docs/releases/v<version>.md\`
-- After merge: tag \`v<version>\` on main and push to trigger PyPI publish + GitHub Release
+- After merge: start \`publish-pypi.yml\` with the merged commit. It tags, publishes to PyPI and makes the GitHub Release
 
 🤖 Generated with the release-openaca skill
 EOF
 )"
 ```
 
+In a Claude Code cloud session, open the PR with the built-in GitHub tools.
+The session's GitHub proxy blocks `gh pr`, which uses GraphQL.
+
 Surface the PR URL. **Stop here.** The user reviews and merges the PR.
 
-### Step 6. After merge: tag + push (post-confirmation)
+### Step 6. After merge: start the publish workflow
 
-After the user confirms the PR has merged, on a clean main:
+Start this step only after the user confirms that the PR merged. Select the
+commit, and show the user what it ships:
 
 ```bash
-git checkout main
-git pull --ff-only
-git tag v<version>
-git push origin v<version>
+git fetch --tags origin
+commit=$(git rev-parse origin/main)
+git show "$commit:pyproject.toml" | grep '^version'      # must be <version>
+git log --oneline "$(git describe --tags --abbrev=0 --match 'v*.*.*' "$commit")..$commit"
 ```
 
-Then watch the workflow. The tag-triggered run registers asynchronously,
-so `--limit 1` can grab a stale earlier run; poll for the run tied to the
-tagged commit and watch that ID:
+Another PR can merge while the release PR is open. If the log has a
+user-visible commit that the notes do not name, fix the notes in a PR first.
+Then do this step again.
+
+Start the workflow with that commit. Do not push a tag. The workflow makes
+`v<version>` after the gates pass, just before the upload to PyPI.
 
 ```bash
-tag_sha=$(git rev-parse "v<version>^{commit}")
-run_id=""
-until [ -n "$run_id" ]; do
-  run_id=$(gh run list --repo open-agent-security/openaca \
-    --workflow publish-pypi.yml --commit "$tag_sha" \
-    --json databaseId --jq '.[0].databaseId // empty')
-  [ -z "$run_id" ] && sleep 5
-done
-gh run watch --repo open-agent-security/openaca "$run_id"
+run_id=$(gh api -X POST repos/open-agent-security/openaca/actions/workflows/publish-pypi.yml/dispatches \
+  -f ref=main -f "inputs[commit]=$commit" -F return_run_details=true --jq .workflow_run_id)
+until [ "$(gh api "repos/open-agent-security/openaca/actions/runs/$run_id" --jq .status)" = completed ]; do sleep 15; done
+gh api "repos/open-agent-security/openaca/actions/runs/$run_id" --jq '.conclusion + " " + .html_url'
+```
+
+If `build` fails, nothing shipped and no tag exists. Fix the cause on main and
+do this step again with the new commit. If a later job fails, rerun only the
+failed jobs, because a new run refuses a version that has a tag:
+
+```bash
+gh api -X POST "repos/open-agent-security/openaca/actions/runs/$run_id/rerun-failed-jobs"
 ```
 
 ### Step 7. Verify
@@ -257,7 +266,7 @@ gh run watch --repo open-agent-security/openaca "$run_id"
 curl -s https://pypi.org/pypi/openaca/json | jq -r '.releases | keys | .[]' | sort -V | tail -3
 
 # GitHub Release exists with the notes file as body
-gh release view v<version> --repo open-agent-security/openaca --json name,body
+gh api repos/open-agent-security/openaca/releases/tags/v<version> --jq '.name, .body'
 ```
 
 Both must succeed. If either is missing, surface the workflow run URL
@@ -290,13 +299,14 @@ and surface each item to the user (do them on request, not silently):
 
 1. **Tag exists on PyPI but not on GitHub Releases.** Caught by the
    workflow's notes-file gate at Step 5 of the publish-pypi.yml `build`
-   job: no notes file at the tag → no PyPI publish.
+   job: no notes file at the commit → no PyPI publish.
 2. **Notes file is a raw commit dump.** Step 3's judgment guidelines.
    Pre-merge code review catches the rest.
-3. **Tagging the wrong branch.** Caught by `publish-pypi.yml`'s
-   "Verify tag is on main" step.
-4. **Tag name doesn't match `pyproject.toml`.** Caught by the existing
-   "Verify tag matches package version" step.
+3. **Releasing a commit that is not on main.** Caught by
+   `publish-pypi.yml`'s "Verify commit is on main" step.
+4. **Releasing before the release PR merged.** The commit still has the
+   previous version, so the "Verify the version is not released" step
+   stops it.
 5. **Forgetting to refresh `uv.lock`.** Caught downstream by `uv sync
    --frozen` failing in the build job, but the skill bumps the lock at
    Step 4 to prevent the round-trip.

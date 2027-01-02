@@ -1084,6 +1084,19 @@ def test_repo_plugin_inline_mcp_servers_in_plugin_json(tmp_path):
     assert g.lineage(mcp)[1].key == plugin.key
 
 
+def test_repo_plugin_mcp_servers_string_path_does_not_duplicate_direct_mcp():
+    """A root `.mcp.json` and a plugin.json `mcpServers` string that names the
+    same file are two discovery paths for one MCP server. The graph keeps one
+    occurrence."""
+    root = Path(__file__).parent / "fixtures" / "repos" / "sample-plugin-string-mcp"
+    g = build_graph(root, mode="repo")
+    mcp_nodes = [n for n in g.nodes.values() if n.kind == "mcp_server"]
+    assert len(mcp_nodes) == 1
+    assert mcp_nodes[0].ref is not None
+    assert mcp_nodes[0].ref.name == "@example/test-mcp"
+    assert [n.kind for n in g.lineage(mcp_nodes[0])] == ["mcp_server", "plugin", "target"]
+
+
 def test_endpoint_standalone_mcp_json_at_project_root(tmp_path):
     """<project>/.mcp.json must produce mcp_server children of the target in endpoint mode."""
     install_root = tmp_path / "claude"

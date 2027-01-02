@@ -748,10 +748,7 @@ def parse_repo_grouped(
 
     Per-manifest groups preserve duplicates intentionally — verbose output
     should show what each manifest declared, even if another manifest's parse
-    path discovered the same component. Use `flatten_grouped`
-    when a deduplicated cross-manifest ref list is needed for matching/SARIF;
-    those callers want one finding per logical component, not per discovery
-    path.
+    path discovered the same component.
 
     `registry` defaults to the global flat registry. A caller passes a kind's own
     `manifest_patterns` instead to walk this tree against just that kind's
@@ -844,49 +841,3 @@ def parse_repo_registry_counts(
         {key: (per_key_found[key], per_key_failed[key]) for key in registries},
         (union_found, union_failed),
     )
-
-
-def flatten_grouped(
-    grouped: list[tuple[Path, list[ComponentRef]]],
-) -> list[ComponentRef]:
-    """Flatten per-manifest groups into a deduplicated ref list.
-
-    The same logical component can be discovered via multiple registry paths
-    — e.g., a `.mcp.json` walked directly AND followed indirectly through a
-    `.claude-plugin/plugin.json` whose `mcpServers` is the string path
-    `"./.mcp.json"`. Both routes emit identical refs (same source_manifest +
-    source_locator + identity). Without dedup, matching produces duplicate
-    findings and SARIF emits duplicate results.
-
-    Dedup key intentionally excludes `extra` (a dict, so unhashable; also
-    discovery-path-dependent in some cases). What identifies a logical component
-    for matching is the (where, what) tuple:
-    (source_manifest, source_locator, ecosystem, name, version, component_identity).
-    The first route to discover a key wins; attribution is no longer a ref field
-    (it is derived from the graph), so there is no attributed-vs-unattributed
-    preference to apply.
-    """
-    refs: list[ComponentRef] = []
-    seen: set[tuple] = set()
-    for _, group in grouped:
-        for r in group:
-            # Resolve source_manifest to an absolute path so that relative
-            # and absolute references to the same file collapse to the same
-            # key. Without this, `--target .` produces a relative path from
-            # the direct rglob hit. `resolve_within` resolves the path a
-            # plugin `mcpServers` string names, so that string is absolute.
-            # The two strings differ for one file, and dedup fails.
-            manifest_key = str(Path(r.source_manifest).resolve()) if r.source_manifest else ""
-            key = (
-                manifest_key,
-                r.source_locator,
-                r.ecosystem,
-                r.name,
-                r.version,
-                r.component_identity,
-            )
-            if key in seen:
-                continue
-            seen.add(key)
-            refs.append(r)
-    return refs

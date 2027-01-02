@@ -6,14 +6,14 @@ host repo declares these deps directly, not via a plugin.
 
 from pathlib import Path
 
-from tools.parsers import flatten_grouped, parse_repo_grouped
+from tools.parsers import parse_repo_grouped
 
 REPOS = Path(__file__).parent.parent / "fixtures" / "repos"
 
 
 def _repo_refs(root: Path):
     grouped, _ = parse_repo_grouped(root)
-    return flatten_grouped(grouped)
+    return [ref for _, group in grouped for ref in group]
 
 
 def test_repo_mode_emits_npm_lockfile_refs():
